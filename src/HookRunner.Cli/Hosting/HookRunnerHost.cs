@@ -140,16 +140,25 @@ public static class HookRunnerHost
         return response.ExitCode;
     }
 
-    /// <summary>Construit la requête à partir de la commande et de l'événement Codex lu sur stdin.</summary>
+    /// <summary>Construit la requête à partir de la commande et de l'événement natif lu sur stdin.</summary>
     /// <param name="args">Arguments de la commande execute à analyser avant de lire stdin.</param>
     /// <param name="cancellationToken">Annulation transmise à la lecture de stdin.</param>
     /// <returns>Une tâche donnant la requête contenant les arguments et les données d'invocation.</returns>
     /// <remarks>Consomme stdin ; les erreurs d'arguments, de lecture ou d'événement se propagent à l'hôte.</remarks>
     private static async Task<RunHookRequest> ReadRunHookRequestAsync(string[] args, CancellationToken cancellationToken)
     {
-        RunHookArgs parsedArguments = RunHookArgumentsParser.Parse(args);
+        (RunHookArgs parsedArguments, string agent) = RunHookArgumentsParser.Parse(args);
         string eventJson = await Console.In.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
-        InvocationData invocation = CodexEventAdapter.Parse(eventJson);
+        InvocationData invocation;
+        if (agent == "claude")
+        {
+            invocation = ClaudeEventAdapter.Parse(eventJson);
+        }
+        else
+        {
+            invocation = CodexEventAdapter.Parse(eventJson);
+        }
+
         return new RunHookRequest(parsedArguments, invocation);
     }
 }

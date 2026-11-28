@@ -36,14 +36,14 @@ Son constructeur reçoit les six propriétés suivantes, sans validation propre 
 
 | Propriété | Type | Signification |
 | --- | --- | --- |
-| `Agent` | `string` | Agent déclencheur ; `codex` dans l'adaptateur actuel. |
+| `Agent` | `string` | Agent déclencheur ; `codex` ou `claude`. |
 | `EventName` | `string` | Nom de l'événement, par exemple `Stop`. |
 | `SessionId` | `string` | Identifiant de session fourni par l'agent. |
-| `Project` | `string?` | Information de projet facultative ; `null` pour Codex. |
+| `Project` | `string?` | Information de projet facultative ; `null` pour Codex et Claude. |
 | `WorkingDirectory` | `string` | Dossier d'origine de l'agent, distinct de la racine de solution. |
 | `OriginalJson` | `string` | Texte JSON d'origine conservé intégralement, champs supplémentaires inclus. |
 
-Le modèle ne dépend d'aucun type du protocole Codex. Un hook peut relire
+Le modèle ne dépend d'aucun type des protocoles natifs. Un hook peut relire
 `OriginalJson` pour ses besoins spécifiques.
 
 ## TargetProject, HookOptions et IHookOptionsPreparer

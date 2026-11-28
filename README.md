@@ -3,7 +3,7 @@ Hook runner for .NET projects.
 
 HookRunner targets .NET 11 and contains four class libraries:
 Domain, Application, Infrastructure, and Cli. A consumer executable defines its
-own hooks and uses HookRunner.Cli to receive Codex events and run one hook in
+own hooks and uses HookRunner.Cli to receive Codex or Claude events and run one hook in
 an isolated child process. See the [consumer guide](docs/consumer.md).
 
 See [contribution instructions](CONTRIBUTING.md), [CI documentation](docs/ci.md),

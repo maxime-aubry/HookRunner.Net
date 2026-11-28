@@ -71,20 +71,25 @@ public sealed class HostTests
     /// </summary>
     /// <param name="useAppHost">True pour lancer l'apphost, false pour lancer l'assembly avec dotnet.</param>
     /// <param name="selectProjects">True vérifie la transmission de plusieurs projets à la stratégie enfant.</param>
+    /// <param name="agent">Agent déclencheur explicite, Codex ou Claude.</param>
     /// <returns>Une tâche représentant le scénario de test et ses assertions.</returns>
     /// <remarks>
     /// Une configuration contradictoire dans le dossier de lancement démontre que celle du programme compilé est
     /// utilisée.
     /// </remarks>
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task ConsumerExecutesItsOwnHookInAChildWithTheSameComposition(bool useAppHost, bool selectProjects)
+    [InlineData(false, false, "codex")]
+    [InlineData(true, false, "codex")]
+    [InlineData(false, true, "codex")]
+    [InlineData(true, true, "codex")]
+    [InlineData(false, false, "claude")]
+    [InlineData(true, false, "claude")]
+    [InlineData(false, true, "claude")]
+    [InlineData(true, true, "claude")]
+    public async Task ConsumerExecutesItsOwnHookInAChildWithTheSameComposition(bool useAppHost, bool selectProjects, string agent)
     {
         using SolutionFixture fixture = new();
-        string[] arguments = ["execute", "INSPECT", "--agent", "codex"];
+        string[] arguments = ["execute", "INSPECT", "--agent", agent];
         if (selectProjects)
         {
             File.WriteAllText(Path.Combine(fixture.Root, "Api.csproj"), "<Project />");
@@ -119,6 +124,8 @@ public sealed class HostTests
         InvocationData invocation = root.GetProperty("Invocation").Deserialize<InvocationData>()!;
         Assert.Equal(json, invocation.OriginalJson);
         Assert.Equal("session-42", invocation.SessionId);
+        Assert.Equal(agent, invocation.Agent);
+        Assert.Equal("Stop", invocation.EventName);
         HookOptions options = root.GetProperty("Options").Deserialize<HookOptions>()!;
         Assert.Equal(37, options.TimeoutSeconds);
         Assert.Equal(fixture.Root, options.SolutionRoot);

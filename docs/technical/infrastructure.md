@@ -4,13 +4,17 @@
 d'Application et ne déplacent aucune règle métier dans les protocoles.
 Les commentaires XML des sources détaillent les paramètres, retours et erreurs.
 
-## CodexEventAdapter
+## Adaptateurs d'événements Codex et Claude
 
-[Source](../../src/HookRunner.Infrastructure/Agents/Codex/CodexEventAdapter.cs).
+[CodexEventAdapter](../../src/HookRunner.Infrastructure/Agents/Codex/CodexEventAdapter.cs)
+et [ClaudeEventAdapter](../../src/HookRunner.Infrastructure/Agents/Claude/ClaudeEventAdapter.cs).
 `Parse` exige un objet JSON avec `session_id`, `hook_event_name` et `cwd`
 non vides. Le dossier doit être absolu et existant. `RequiredString` centralise
 la validation des champs. L'invocation conserve exactement le JSON d'origine,
-porte l'agent `codex` et n'invente pas de projet ni de session de secours.
+porte l'agent `codex` ou `claude` et n'invente pas de projet ni de session de secours.
+Les noms d'événements restent inchangés, au-delà de `Stop`, sans convertir
+un événement informatif en événement bloquant ni produire de réponse native
+structurée. L'effet du code de sortie dépend de l'hôte natif.
 
 ## HookOptionsPreparer
 

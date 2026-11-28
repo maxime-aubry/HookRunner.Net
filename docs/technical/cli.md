@@ -23,18 +23,19 @@ Il est réutilisé dans chaque processus ; il doit donc reconstruire les mêmes
 stratégies et leurs dépendances sans dépendre d'instances du superviseur.
 
 `ReadRunHookRequestAsync` analyse la commande avant de lire stdin jusqu'à sa fin,
-adapte l'événement Codex et construit la requête. `RunSupervisorAsync` orchestre
+choisit l'adaptateur Codex ou Claude selon l'agent explicite et construit la requête. `RunSupervisorAsync` orchestre
 cette préparation puis appelle `RunHookUseCase` et propage le code de réponse.
 La configuration différée n'est résolue que sur ce parcours.
 
 ## Analyse des arguments
 
 [RunHookArgumentsParser](../../src/HookRunner.Cli/Arguments/RunHookArgumentsParser.cs)
-accepte `execute <nom> --agent codex`, avec `--timeout` et `--projects`
+accepte `execute <nom> --agent <codex|claude>`, avec `--timeout` et `--projects`
 facultatifs. `ParseOptions` exige des paires nom-valeur uniques et refuse les
 options inconnues. Le timeout absent reste `null`. Les projets sont séparés
 par virgules, avec retrait des espaces périphériques ; leur résolution ne
-relève pas de cet analyseur.
+relève pas de cet analyseur. Le résultat associe les arguments applicatifs et
+l'agent choisi ; ce dernier reste à la frontière CLI pour choisir l'adaptateur.
 
 Par exemple, `execute inspect --agent codex --projects Api,Worker` transmet
 les deux projets résolus au hook dans une seule invocation. Une valeur explicite

@@ -12,14 +12,17 @@ privés restent proches des assertions qui les utilisent.
 | [Application/TimeoutTests](../../tests/HookRunner.ExecutionTests/Application/TimeoutTests.cs) | Budget unique, confirmation, annulation extérieure, résultats tardifs et grands timeouts via Context, avec une horloge contrôlée sans attente réelle. |
 | [Application/StatePersistenceTests](../../tests/HookRunner.ExecutionTests/Application/StatePersistenceTests.cs) | Expiration et annulation extérieure lors de la sauvegarde, priorité de l'annulation extérieure et propagation des pannes de stockage, avec vérification du compteur par l'invocation suivante. |
 | [Infrastructure/Agents/Codex/InvocationTests](../../tests/HookRunner.ExecutionTests/Infrastructure/Agents/Codex/InvocationTests.cs) | Champs natifs invalides, session, dossier et conservation exacte du JSON original. |
+| [Infrastructure/Agents/Claude/ClaudeInvocationTests](../../tests/HookRunner.ExecutionTests/Infrastructure/Agents/Claude/ClaudeInvocationTests.cs) | Événements Claude bloquants et informatifs, validation des champs communs et conservation du JSON original. |
 | [Infrastructure/Execution/ProcessExecutionTests](../../tests/HookRunner.ExecutionTests/Infrastructure/Execution/ProcessExecutionTests.cs) | Enfant réel, résultats internes invalides, panne de lancement, annulation extérieure et arrêt forcé sur timeout d'un hook ignorant l'annulation. |
 | [Cli/CliTests](../../tests/HookRunner.ExecutionTests/Cli/CliTests.cs) | Arguments, configuration et parcours superviseur. |
+| [Cli/ClaudeHostTests](../../tests/HookRunner.ExecutionTests/Cli/ClaudeHostTests.cs) | Choix de l'adaptateur Claude et erreurs de préparation sans exécution ni changement d'état. |
 | [Infrastructure/ProjectSelectionTests](../../tests/HookRunner.ExecutionTests/Infrastructure/ProjectSelectionTests.cs) | Solutions `.sln` et `.slnx`, arrêt au premier niveau, noms exacts, déduplication, ambiguïtés et confinement physique. |
 | [Cli/ProjectSelectionHostTests](../../tests/HookRunner.ExecutionTests/Cli/ProjectSelectionHostTests.cs) | Exécution unique pour plusieurs projets et refus sans création ni modification de l'état. |
 | [Cli/ConfigurationLoaderTests](../../tests/HookRunner.ExecutionTests/Cli/ConfigurationLoaderTests.cs) | Chargement, défauts, valeurs numériques et surcharges sur des fichiers JSON dans des dossiers temporaires indépendants. |
 | [Cli/ChildHookTests](../../tests/HookRunner.ExecutionTests/Cli/ChildHookTests.cs) | Transport enfant et données déjà préparées. |
 | [Cli/HostDisposalTests](../../tests/HookRunner.ExecutionTests/Cli/HostDisposalTests.cs) | Libération asynchrone après succès, panne ou erreur de libération. |
 | [Integration/HostTests](../../tests/HookRunner.ExecutionTests/Integration/HostTests.cs) | Superviseur et enfant réels, scan des stratégies, dépendance consommateur, chargement depuis le programme compilé, flux et codes de sortie. |
+| [Integration/ClaudeHostIntegrationTests](../../tests/HookRunner.ExecutionTests/Integration/ClaudeHostIntegrationTests.cs) | Invocations Claude indépendantes, demandes informatives partageant le plafond de Stop, compteurs distincts de Codex et reset au succès. |
 
 Les utilitaires de [Support](../../tests/HookRunner.ExecutionTests/Support/)
 créent une solution temporaire et localisent ou copient le consommateur

@@ -106,6 +106,9 @@ public static class HookRunnerHost
         ChildProcessCommand? childProcess)
     {
         ServiceCollection services = new();
+        services.AddSingleton<IAgentEventAdapter>(new CommonEnvelopeEventAdapter("claude", "Claude"));
+        services.AddSingleton<IAgentEventAdapter>(new CommonEnvelopeEventAdapter("codex", "Codex"));
+        services.AddSingleton<AgentEventAdapters>();
         services.AddSingleton<IIsolatedHookExecutor>(new ProcessHookExecutor(childProcess ?? ChildProcessCommand.ForCurrentProcess()));
         services.AddSingleton<IHookStateStore, FileHookStateStore>();
         services.AddTransient(provider => new Context(provider.GetRequiredService<IIsolatedHookExecutor>(), Console.Error,
@@ -134,7 +137,7 @@ public static class HookRunnerHost
     /// </remarks>
     private static async Task<int> RunSupervisorAsync(string[] args, IServiceProvider provider, CancellationToken cancellationToken)
     {
-        RunHookRequest request = await ReadRunHookRequestAsync(args, cancellationToken).ConfigureAwait(false);
+        RunHookRequest request = await ReadRunHookRequestAsync(args, provider, cancellationToken).ConfigureAwait(false);
         RunHookUseCase useCase = provider.GetRequiredService<RunHookUseCase>();
         RunHookResponse response = await useCase.ExecuteAsync(request, cancellationToken).ConfigureAwait(false);
         return response.ExitCode;
@@ -142,22 +145,20 @@ public static class HookRunnerHost
 
     /// <summary>Construit la requête à partir de la commande et de l'événement natif lu sur stdin.</summary>
     /// <param name="args">Arguments de la commande execute à analyser avant de lire stdin.</param>
+    /// <param name="provider">Conteneur fournissant le registre des adapters de protocoles.</param>
     /// <param name="cancellationToken">Annulation transmise à la lecture de stdin.</param>
     /// <returns>Une tâche donnant la requête contenant les arguments et les données d'invocation.</returns>
     /// <remarks>Consomme stdin ; les erreurs d'arguments, de lecture ou d'événement se propagent à l'hôte.</remarks>
-    private static async Task<RunHookRequest> ReadRunHookRequestAsync(string[] args, CancellationToken cancellationToken)
+    private static async Task<RunHookRequest> ReadRunHookRequestAsync(
+        string[] args,
+        IServiceProvider provider,
+        CancellationToken cancellationToken)
     {
         ParsedRunHookArguments parsedArguments = RunHookArgumentsParser.Parse(args);
+        AgentEventAdapters adapters = provider.GetRequiredService<AgentEventAdapters>();
+        IAgentEventAdapter adapter = adapters.GetRequired(parsedArguments.Agent);
         string eventJson = await Console.In.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
-        InvocationData invocation;
-        if (parsedArguments.Agent == "claude")
-        {
-            invocation = ClaudeEventAdapter.Parse(eventJson);
-        }
-        else
-        {
-            invocation = CodexEventAdapter.Parse(eventJson);
-        }
+        InvocationData invocation = adapter.Parse(eventJson);
 
         return new RunHookRequest(parsedArguments.Args, invocation);
     }

@@ -3,7 +3,7 @@ namespace HookRunner.Application;
 /// <summary>
 /// Données neutres de l'événement déclencheur, indépendantes des modèles de protocole des agents.
 /// </summary>
-/// <param name="Agent">Identifiant de l'agent déclencheur, codex ou claude.</param>
+/// <param name="Agent">Identifiant de l'agent déclencheur fourni par l'adapter sélectionné.</param>
 /// <param name="EventName">Nom de l'événement natif ayant déclenché l'invocation.</param>
 /// <param name="SessionId">Identifiant de session fourni par l'agent, sans valeur de secours.</param>
 /// <param name="Project">Information de projet facultative fournie par l'agent ; null pour Codex et Claude.</param>

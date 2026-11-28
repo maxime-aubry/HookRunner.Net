@@ -36,7 +36,7 @@ Son constructeur reçoit les six propriétés suivantes, sans validation propre 
 
 | Propriété | Type | Signification |
 | --- | --- | --- |
-| `Agent` | `string` | Agent déclencheur ; `codex` ou `claude`. |
+| `Agent` | `string` | Identifiant de l'agent déclencheur fourni par l'adapter sélectionné. |
 | `EventName` | `string` | Nom de l'événement, par exemple `Stop`. |
 | `SessionId` | `string` | Identifiant de session fourni par l'agent. |
 | `Project` | `string?` | Information de projet facultative ; `null` pour Codex et Claude. |
@@ -45,6 +45,22 @@ Son constructeur reçoit les six propriétés suivantes, sans validation propre 
 
 Le modèle ne dépend d'aucun type des protocoles natifs. Un hook peut relire
 `OriginalJson` pour ses besoins spécifiques.
+
+## IAgentEventAdapter
+
+[Source](../../src/HookRunner.Application/Hooks/IAgentEventAdapter.cs).
+
+Contrat de traduction d'un événement natif en `InvocationData`, sans dépendance
+aux types JSON des protocoles. `Agent` expose l'identifiant non vide et sensible
+à la casse utilisé pour la sélection. `Parse(string json)` valide l'entrée et
+retourne une invocation portant cet identifiant, une session, un événement et
+un dossier absolu existant. `OriginalJson` reste exactement le texte reçu.
+Une entrée inexploitable produit une erreur explicite, sans invocation de secours,
+exécution de hook ni modification de son état.
+
+Le contrat permet le pattern Strategy pour la sélection et le pattern Adapter
+pour la traduction. Les implémentations résident dans Infrastructure ou chez le
+consommateur ; le cas d'usage reçoit uniquement les données déjà traduites.
 
 ## TargetProject, HookOptions et IHookOptionsPreparer
 

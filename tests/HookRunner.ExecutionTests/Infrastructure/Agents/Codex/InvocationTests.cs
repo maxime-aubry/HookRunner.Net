@@ -18,7 +18,7 @@ public sealed class InvocationTests
     [InlineData("{\"session_id\":\"s\",\"hook_event_name\":\"Stop\",\"cwd\":\"relative\"}")]
     public void CodexRejectsUnusableSessionOrWorkingDirectory(string json)
     {
-        Assert.Throws<InvalidDataException>(() => CodexEventAdapter.Parse(json));
+        Assert.Throws<InvalidDataException>(() => new CommonEnvelopeEventAdapter("codex", "Codex").Parse(json));
     }
 
     /// <summary>
@@ -30,7 +30,7 @@ public sealed class InvocationTests
     [InlineData("not JSON")]
     public void CodexRejectsUnreadableInput(string json)
     {
-        Assert.ThrowsAny<System.Text.Json.JsonException>(() => CodexEventAdapter.Parse(json));
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => new CommonEnvelopeEventAdapter("codex", "Codex").Parse(json));
     }
 
     /// <summary>
@@ -48,7 +48,7 @@ public sealed class InvocationTests
             extra = "opaque",
         });
 
-        InvocationData invocation = CodexEventAdapter.Parse(json);
+        InvocationData invocation = new CommonEnvelopeEventAdapter("codex", "Codex").Parse(json);
 
         Assert.Equal("session-42", invocation.SessionId);
         Assert.Equal("Stop", invocation.EventName);

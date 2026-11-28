@@ -35,21 +35,21 @@ internal static class RunHookArgumentsParser
         if (args.Length < 2 || args[0] != "execute"
             || string.IsNullOrWhiteSpace(args[1]) || args[1].StartsWith("--", StringComparison.Ordinal))
         {
-            throw new ArgumentException("Usage: execute <hook-name> --agent <codex|claude> [--timeout <seconds>] [--projects <names>].");
+            throw new ArgumentException("Usage: execute <hook-name> --agent <agent-id> [--timeout <seconds>] [--projects <names>].");
         }
 
         return args[1];
     }
 
-    /// <summary>Lit et valide l'agent explicitement sélectionné pour l'invocation.</summary>
+    /// <summary>Lit l'identifiant explicite ; le registre valide sa prise en charge.</summary>
     /// <param name="options">Options collectées depuis la commande.</param>
-    /// <returns>Le nom d'agent codex ou claude, sensible à la casse.</returns>
-    /// <exception cref="ArgumentException">L'agent est absent ou inconnu.</exception>
+    /// <returns>L'identifiant d'agent non vide, conservé sans normalisation.</returns>
+    /// <exception cref="ArgumentException">L'agent est absent ou vide.</exception>
     private static string ParseAgent(Dictionary<string, string> options)
     {
-        if (!options.TryGetValue("--agent", out string? agent) || agent is not ("codex" or "claude"))
+        if (!options.TryGetValue("--agent", out string? agent) || string.IsNullOrWhiteSpace(agent))
         {
-            throw new ArgumentException("An explicit --agent codex or --agent claude is required.");
+            throw new ArgumentException("An explicit non-empty --agent is required.");
         }
 
         return agent;

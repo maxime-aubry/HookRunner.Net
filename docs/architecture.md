@@ -143,11 +143,13 @@ constructeurs seront définies à l'implémentation dans le respect de ces
 responsabilités.
 
 L'agent déclencheur est indiqué explicitement au lancement par
-`--agent codex` ou `--agent claude`. Les arguments transmis au programme
+`--agent codex` ou `--agent claude` par défaut. Un autre agent peut être ajouté
+par enregistrement d'un `IAgentEventAdapter` dans le callback du consommateur,
+sans modifier le routage ni l'analyseur d'arguments. Les arguments transmis au programme
 consommateur suivent la forme :
 
 ```text
-execute <nom_du_hook> --agent <codex|claude> [--timeout <secondes>] [--projects "<nom1,nom2,...>"]
+execute <nom_du_hook> --agent <identifiant> [--timeout <secondes>] [--projects "<nom1,nom2,...>"]
 ```
 
 Par exemple :

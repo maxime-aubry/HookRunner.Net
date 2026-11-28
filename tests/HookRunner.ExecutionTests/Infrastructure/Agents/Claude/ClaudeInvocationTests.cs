@@ -14,7 +14,7 @@ public sealed class ClaudeInvocationTests
     [InlineData("not JSON")]
     public void ClaudeRejectsUnreadableInput(string json)
     {
-        Assert.ThrowsAny<JsonException>(() => ClaudeEventAdapter.Parse(json));
+        Assert.ThrowsAny<JsonException>(() => new CommonEnvelopeEventAdapter("claude", "Claude").Parse(json));
     }
 
     /// <summary>Refuse une racine inexploitable ou un événement sans les champs communs obligatoires.</summary>
@@ -27,7 +27,7 @@ public sealed class ClaudeInvocationTests
     [InlineData("{\"session_id\":\"s\",\"hook_event_name\":\"Stop\"}")]
     public void ClaudeRejectsMissingCommonFields(string json)
     {
-        Assert.Throws<InvalidDataException>(() => ClaudeEventAdapter.Parse(json));
+        Assert.Throws<InvalidDataException>(() => new CommonEnvelopeEventAdapter("claude", "Claude").Parse(json));
     }
 
     /// <summary>Refuse chaque champ commun mal typé ou vide et identifie le champ dans le diagnostic.</summary>
@@ -57,7 +57,7 @@ public sealed class ClaudeInvocationTests
         fields[field] = value;
 
         InvalidDataException exception = Assert.Throws<InvalidDataException>(() =>
-            ClaudeEventAdapter.Parse(JsonSerializer.Serialize(fields)));
+            new CommonEnvelopeEventAdapter("claude", "Claude").Parse(JsonSerializer.Serialize(fields)));
 
         Assert.Contains($"Claude {field}", exception.Message, StringComparison.Ordinal);
     }
@@ -72,7 +72,7 @@ public sealed class ClaudeInvocationTests
         {
             string json = JsonSerializer.Serialize(new { session_id = "s", hook_event_name = "Stop", cwd = directory });
 
-            InvalidDataException exception = Assert.Throws<InvalidDataException>(() => ClaudeEventAdapter.Parse(json));
+            InvalidDataException exception = Assert.Throws<InvalidDataException>(() => new CommonEnvelopeEventAdapter("claude", "Claude").Parse(json));
 
             Assert.Contains("Claude cwd", exception.Message, StringComparison.Ordinal);
         }
@@ -102,7 +102,7 @@ public sealed class ClaudeInvocationTests
             stop_hook_active = false,
         }) + "\n";
 
-        InvocationData invocation = ClaudeEventAdapter.Parse(json);
+        InvocationData invocation = new CommonEnvelopeEventAdapter("claude", "Claude").Parse(json);
 
         Assert.Equal(new InvocationData("claude", eventName, "claude-session-42", null, directory, json), invocation);
     }

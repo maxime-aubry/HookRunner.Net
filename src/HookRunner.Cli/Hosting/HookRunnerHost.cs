@@ -147,10 +147,10 @@ public static class HookRunnerHost
     /// <remarks>Consomme stdin ; les erreurs d'arguments, de lecture ou d'événement se propagent à l'hôte.</remarks>
     private static async Task<RunHookRequest> ReadRunHookRequestAsync(string[] args, CancellationToken cancellationToken)
     {
-        (RunHookArgs parsedArguments, string agent) = RunHookArgumentsParser.Parse(args);
+        ParsedRunHookArguments parsedArguments = RunHookArgumentsParser.Parse(args);
         string eventJson = await Console.In.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
         InvocationData invocation;
-        if (agent == "claude")
+        if (parsedArguments.Agent == "claude")
         {
             invocation = ClaudeEventAdapter.Parse(eventJson);
         }
@@ -159,6 +159,6 @@ public static class HookRunnerHost
             invocation = CodexEventAdapter.Parse(eventJson);
         }
 
-        return new RunHookRequest(parsedArguments, invocation);
+        return new RunHookRequest(parsedArguments.Args, invocation);
     }
 }

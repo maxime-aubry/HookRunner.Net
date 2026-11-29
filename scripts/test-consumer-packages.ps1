@@ -21,7 +21,7 @@ try {
   </ItemGroup>
 </Project>
 '@ | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $consumer 'Consumer.csproj')
-    foreach ($entry in @('Hosting', 'Hooks', 'Services', 'Observations', 'appsettings.json')) {
+    foreach ($entry in @('Hosting', 'Hooks', 'Commands', 'Services', 'Observations', 'appsettings.json')) {
         Copy-Item -LiteralPath "fixtures/HookRunner.TestHost/$entry" -Destination $consumer -Recurse -Force
     }
     $escapedFeed = [Security.SecurityElement]::Escape($feed)
@@ -52,5 +52,14 @@ try {
             throw "The NuGet consumer did not receive the native $agent event."
         }
     }
-    'NuGet consumer and child execution passed for Codex and Claude.'
+    New-Item -ItemType Directory -Force -Path "$smoke/agent" | Out-Null
+    $commandObservation = Join-Path $smoke 'commands.json'
+    $commandInput = @{ session_id = 'package-command-session'; hook_event_name = 'Stop'; cwd = $smoke; observation_path = $commandObservation } | ConvertTo-Json -Compress
+    $commandInput | & $dotnet "$consumer/bin/Release/net11.0/Consumer.dll" execute commands --agent codex
+    if ($LASTEXITCODE -ne 0) { throw 'The NuGet consumer command composition failed.' }
+    $commandResult = Get-Content -Raw -LiteralPath $commandObservation | ConvertFrom-Json
+    if ($commandResult.ExitCode -ne 17 -or $commandResult.StandardOutput -cne ('x' * 9001 + ' stdout-tail') -or $commandResult.StandardError -cne ('y' * 9001 + ' stderr-tail')) {
+        throw 'The NuGet consumer did not receive complete native command results.'
+    }
+    'NuGet consumer, child execution and command composition passed.'
 } finally { Pop-Location }

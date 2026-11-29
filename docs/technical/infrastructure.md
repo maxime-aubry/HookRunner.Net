@@ -131,11 +131,11 @@ se relance directement. Les arguments du protocole seront ajoutés ensuite.
 
 [Source](../../src/HookRunner.Infrastructure/Execution/ProcessHookExecutor.cs).
 `ExecuteAsync` crée un dossier temporaire, sérialise la requête et lance
-le consommateur avec les chemins de transport. Il ferme stdin et draine
+le consommateur avec les chemins de transport. Il autorise son démarrage sur stdin puis ferme ce flux et draine
 stdout et stderr sans les recopier dans les diagnostics du superviseur.
 Le dossier de travail provient des options préparées.
 
-Une attente interrompue entraîne l'arrêt de l'arbre de processus et une
+Une attente interrompue entraîne l'arrêt de la famille de processus et une
 confirmation bornée à cinq secondes, avec un token technique distinct du
 token d'exécution. Il n'existe aucune grâce coopérative avant l'arrêt forcé.
 Le token global est revérifié immédiatement avant le lancement pour empêcher
@@ -151,6 +151,42 @@ L'exécuteur orchestre deux modules internes :
 possède le dossier temporaire, la sérialisation et la validation du résultat ;
 [ChildProcessRunner](../../src/HookRunner.Infrastructure/Execution/ChildProcessRunner.cs)
 possède le lancement, le drainage des flux et l'arrêt garanti du processus.
+Le nettoyage de la famille suit la terminaison du hook avant d'attendre EOF :
+un descendant qui conserve les flux ouverts ne masque pas une mort prématurée
+du hook derrière un timeout permissif. L'arrêt de la famille est tenté même si
+l'arrêt du parent échoue.
+Si la supervision ou la confirmation échoue, elle annule aussi les lecteurs de
+flux : un descendant survivant ne peut pas prolonger cette phase jusqu'à
+l'échéance métier. Le résultat d'exécution conserve l'erreur initiale ou le
+token d'annulation initial ; l'annulation des lecteurs n'est pas un verdict.
+
+[`ProcessCommandExecutor`](../../src/HookRunner.Infrastructure/Execution/ProcessCommandExecutor.cs)
+implémente `ICommandExecutor` : lancement sans shell implicite, stdin fermé,
+drainage concurrent des deux sorties et attente annulable. Les résultats restent
+complets et ne sont pas recopiés sur les flux du superviseur.
+
+[`ProcessScope`](../../src/HookRunner.Infrastructure/Execution/ProcessScope.cs)
+sélectionne une famille native possédée par le superviseur. Sous Windows,
+[`WindowsJobScope`](../../src/HookRunner.Infrastructure/Execution/WindowsJobScope.cs)
+affecte l'enfant à un Job Object avant de lui donner l'autorisation de composer
+les services. L'arrêt utilise `TerminateJobObject` puis interroge le nombre de
+processus actifs jusqu'à zéro. Sous Unix,
+[`UnixProcessGroupScope`](../../src/HookRunner.Infrastructure/Execution/UnixProcessGroupScope.cs)
+conserve le PID du groupe créé dans l'enfant par `setpgid`. L'arrêt envoie SIGKILL
+au groupe puis confirme son absence par `kill` avec le signal zéro ; seul ESRCH
+signifie absence. Le groupe reste identifiable après la disparition de son leader.
+Les erreurs natives conservent leur cause dans une `IOException` ; un délai de
+cinq secondes borne l'arrêt et sa confirmation, avec un token technique distinct.
+
+[`ChildProcessIsolation`](../../src/HookRunner.Infrastructure/Execution/ChildProcessIsolation.cs)
+réalise la barrière de démarrage avec le marqueur interne d'environnement et stdin.
+Le marqueur est retiré avant les commandes. Cette barrière empêche un hook de
+créer des descendants avant son affectation à la famille native.
+Les frontières natives sont substituables pour vérifier erreurs et confirmations
+sur chaque OS, en complément des tests avec de vrais processus.
+Contrats système : [Job Objects](https://learn.microsoft.com/windows/win32/procthread/job-objects),
+[comptabilité du job](https://learn.microsoft.com/windows/win32/api/winnt/ns-winnt-jobobject_basic_accounting_information)
+et [setpgid](https://pubs.opengroup.org/onlinepubs/9799919799/functions/setpgid.html).
 
 ## Protocole interne
 

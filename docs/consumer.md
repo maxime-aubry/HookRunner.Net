@@ -196,17 +196,51 @@ The global timeout defaults to 120 seconds, is configurable through
 `HookRunner:TimeoutSeconds`, and can be overridden with `--timeout <seconds>`.
 Only strictly positive integers up to `2147483647` are accepted. One budget
 covers waiting for the identity lock, child startup and all hook execution. At the deadline, HookRunner
-forcibly stops the child process tree even if the hook ignores cancellation,
+forcibly stops the hook and its tracked command family even if the hook ignores cancellation,
 then allows up to five seconds to confirm local termination. Confirmed timeout
 emits a trace and returns `0`; failed confirmation or external cancellation
 emits a diagnostic and returns `2`. Late hook results are ignored. Forced stop
 does not guarantee hook cleanup or roll back file changes.
 
 This milestone implements the Codex execution path (#6), global timeout (#7),
-persistent correction counters (#8), project selection (#10), and Claude events (#11).
+persistent correction counters (#8), project selection (#10), Claude events (#11),
+and local commands (#12).
 The following capabilities remain in their own tickets:
 further concurrency scenarios (#9),
-local commands (#12), and prompts (#13–#14).
+prompts (#13–#14).
+
+Inject `ICommandExecutor` into your strategy to compose C# and local commands:
+
+```csharp
+CommandResult result = await commands.ExecuteAsync(
+    new CommandRequest("dotnet", ["build", "--no-restore"], options.DefaultWorkingDirectory),
+    cancellationToken);
+if (result.ExitCode != 0)
+{
+    throw new HookValidationException(HookDiagnostic.Create(
+        "Correct the build errors and rerun the check.", result.StandardOutput, result.StandardError));
+}
+```
+
+The host registers the process adapter by default. Every call chooses its
+executable, separate literal arguments and working directory. Shell expansion
+requires explicitly launching a shell. Await commands in the order your hook
+needs; the strategy receives complete stdout, stderr and the native exit code.
+A nonzero code alone causes no technical failure or correction request.
+Launch and capture failures propagate as technical errors.
+
+No raw command output is automatically reported. Use `HookDiagnostic.Create`
+when deliberately including raw output in a diagnostic: each supplied output
+is capped at its first 8,000 characters; instructions remain intact and the
+original command results remain complete. Pass raw outputs separately from
+instructions so the builder can distinguish them.
+
+The supervisor owns a Windows Job Object or a Unix process group for the
+isolated hook and commands. Membership survives hook or intermediate shell
+exit. A startup handshake establishes membership before hook composition.
+Timeout cleanup forces termination and confirms the family is empty within
+five seconds; failure to confirm is a technical error. Commands must remain
+in that family; intentionally detached daemons are outside this tracking contract.
 
 `fixtures/HookRunner.TestHost` is a deterministic test consumer, not a production
 hook library. After a Release build, run

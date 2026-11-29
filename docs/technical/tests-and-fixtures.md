@@ -151,3 +151,22 @@ exception métier à message fourni par le scénario, exception technique, sorti
 de stratégie et résultat de protocole invalide. Ils ne nécessitent aucun
 appel à un modèle. La fixture sert aussi à la consommation des packages
 NuGet dans `scripts/test-consumer-packages.ps1`.
+
+[`CommandsHook`](../../fixtures/HookRunner.TestHost/Hooks/CommandsHook.cs)
+compose des commandes via l'injection standard de l'hôte.
+[`CommandFixture`](../../fixtures/HookRunner.TestHost/Commands/CommandFixture.cs)
+produit de longues sorties, enregistre les arguments dans le dossier choisi,
+ou lance un descendant par un shell qui quitte avant lui.
+[`CommandExecutionTests`](../../tests/HookRunner.ExecutionTests/Integration/CommandExecutionTests.cs)
+observe les résultats complets, les verdicts et les diagnostics via l'hôte,
+puis utilise l'horloge contrôlée pour vérifier l'arrêt des orphelins, y compris
+après la mort du hook. Les PID et témoins de sortie synchronisent ces tests.
+[`CommandExecutorTests`](../../tests/HookRunner.ExecutionTests/Infrastructure/Execution/CommandExecutorTests.cs)
+vérifie annulation et pannes de lancement par la frontière publique.
+[`ProcessScopeTests`](../../tests/HookRunner.ExecutionTests/Infrastructure/Execution/ProcessScopeTests.cs)
+vérifie les contrats natifs et leurs pannes par substitution à cette frontière,
+sans invoquer un noyau d'un autre système.
+[`ProcessCleanupFailureTests`](../../tests/HookRunner.ExecutionTests/Infrastructure/Execution/ProcessCleanupFailureTests.cs)
+injecte une panne de terminaison native avec un descendant réel qui garde
+les flux ouverts : le diagnostic doit être restitué sans attendre EOF ni
+l'échéance de l'invocation. Le test nettoie ensuite le descendant lui-même.

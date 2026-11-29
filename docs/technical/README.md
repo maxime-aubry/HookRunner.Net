@@ -38,12 +38,12 @@ consommateurs ; l'arborescence physique ne change pas le graphe des dépendances
 
 | Projet | Dossiers |
 | --- | --- |
-| Application | `Abstractions/` pour les contrats de cas d'usage ; `Hooks/` pour les stratégies et l'invocation ; `Hooks/Options/` pour la préparation ; `Hooks/Execution/` pour le contexte et l'isolation ; `UseCases/RunHook/` pour le cas d'usage et ses messages. |
+| Application | `Abstractions/` pour les contrats de cas d'usage ; `Hooks/` pour les stratégies et l'invocation ; `Hooks/Options/` pour la préparation ; `Hooks/Commands/` pour les commandes ; `Hooks/Execution/` pour le contexte et l'isolation ; `UseCases/RunHook/` pour le cas d'usage et ses messages. |
 | Infrastructure | `Agents/` pour les protocoles natifs Codex et Claude ; `Configuration/` pour la résolution des options ; `Execution/` pour les processus ; `Execution/Protocol/` pour le transport interne. |
 | Cli | `Arguments/`, `Configuration/`, `Hosting/` et `Execution/` pour les quatre responsabilités d'intégration. |
 | Tests | Dossiers par responsabilité ou couche ; `Support/` pour les utilitaires communs ; `Integration/` pour l'hôte complet. |
 | Outils CI | `Hosting/` pour le point d'entrée ; `Quality/Audit/` et `Quality/Coverage/` pour les contrôles. |
-| Fixture consommateur | `Hosting/`, `Hooks/`, `Services/` et `Observations/`. |
+| Fixture consommateur | `Hosting/`, `Hooks/`, `Commands/`, `Services/` et `Observations/`. |
 
 Chaque type de premier niveau possède son propre fichier. Les petits doubles
 privés restent imbriqués dans leur suite de tests. Domain reste vide tant

@@ -275,6 +275,21 @@ le compteur. Le writer doit
 rester utilisable : une exception lors de l'écriture dans le bloc `catch`
 peut encore remonter à l'appelant.
 
+## Commandes et diagnostics explicites
+
+[`ICommandExecutor`](../../src/HookRunner.Application/Hooks/Commands/ICommandExecutor.cs)
+exécute un [`CommandRequest`](../../src/HookRunner.Application/Hooks/Commands/CommandRequest.cs)
+avec exécutable, arguments littéraux et dossier choisis par le hook.
+[`CommandResult`](../../src/HookRunner.Application/Hooks/Commands/CommandResult.cs)
+contient code natif, stdout et stderr complets, sans verdict implicite.
+La stratégie compose ses appels avec son code C# et décide si un code non nul
+constitue une demande de correction.
+
+[`HookDiagnostic.Create`](../../src/HookRunner.Application/Hooks/Execution/HookDiagnostic.cs)
+distingue les consignes des sorties brutes explicitement incluses. Il conserve
+les premières intégralement et les 8 000 premiers caractères de chaque sortie,
+sans modifier les résultats analysés. Context ne découpe pas le texte final.
+
 ## Stockage et règles de Domain
 
 [`IHookStateStore`](../../src/HookRunner.Application/Hooks/Storage/IHookStateStore.cs)

@@ -25,7 +25,17 @@ internal static class Program
     /// </remarks>
     private static async Task<int> Main(string[] args)
     {
+        if (args.Length > 1 && args[0] == "--command-fixture")
+        {
+            return await CommandFixture.RunAsync(args[1..]);
+        }
+
         args = ConfigureTestMode(args);
+        if (args.Length > 0 && args[0] == ChildHookProtocol.Command)
+        {
+            await ChildProcessIsolation.WaitForSupervisorAsync(CancellationToken.None);
+        }
+
         string? mode = Environment.GetEnvironmentVariable("HOOKRUNNER_TEST_MODE");
         if (args.Length == 3 && args[0] == ChildHookProtocol.Command && mode == "invalid-result")
         {

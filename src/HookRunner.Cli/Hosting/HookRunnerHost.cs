@@ -64,6 +64,11 @@ public static class HookRunnerHost
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(configureServices);
+        if (args.Length > 0 && args[0] == ChildHookProtocol.Command)
+        {
+            await ChildProcessIsolation.WaitForSupervisorAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         await using ServiceProvider provider = BuildServiceProvider(configureServices, childProcess);
         return await RunEntryPointAsync(args, provider, cancellationToken).ConfigureAwait(false);
     }
@@ -111,6 +116,7 @@ public static class HookRunnerHost
         services.AddSingleton<AgentEventAdapters>();
         services.AddSingleton<IIsolatedHookExecutor>(new ProcessHookExecutor(childProcess ?? ChildProcessCommand.ForCurrentProcess()));
         services.AddSingleton<IHookStateStore, FileHookStateStore>();
+        services.AddSingleton<ICommandExecutor, ProcessCommandExecutor>();
         services.AddTransient(provider => new Context(provider.GetRequiredService<IIsolatedHookExecutor>(), Console.Error,
             provider.GetRequiredService<IHookStateStore>()));
         services.AddTransient<RunHookUseCase>();

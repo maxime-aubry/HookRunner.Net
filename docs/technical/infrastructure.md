@@ -171,10 +171,16 @@ sélectionne une famille native possédée par le superviseur. Sous Windows,
 affecte l'enfant à un Job Object avant de lui donner l'autorisation de composer
 les services. L'arrêt utilise `TerminateJobObject` puis interroge le nombre de
 processus actifs jusqu'à zéro. Sous Unix,
-[`UnixProcessGroupScope`](../../src/HookRunner.Infrastructure/Execution/UnixProcessGroupScope.cs)
-conserve le PID du groupe créé dans l'enfant par `setpgid`. L'arrêt envoie SIGKILL
-au groupe puis confirme son absence par `kill` avec le signal zéro ; seul ESRCH
-signifie absence. Le groupe reste identifiable après la disparition de son leader.
+[`UnixProcessSessionScope`](../../src/HookRunner.Infrastructure/Execution/UnixProcessSessionScope.cs)
+conserve l'identité de la session dédiée créée dans l'enfant par `setsid`.
+Les groupes créés par le contrôle des tâches d'un shell restent dans cette
+session, même après la disparition du hook ou du shell. L'arrêt renouvelle
+l'inventaire des processus, sélectionne les membres par `getsid`, revérifie leur
+appartenance avant SIGKILL et attend un inventaire sans membre. Seul ESRCH
+est récupéré comme une disparition concurrente attendue ; les processus des
+autres sessions ne sont pas signalés. Une disparition pendant la découverte
+impose un nouvel inventaire avant confirmation : le parent disparu peut avoir
+créé un enfant après la capture des PID.
 Les erreurs natives conservent leur cause dans une `IOException` ; un délai de
 cinq secondes borne l'arrêt et sa confirmation, avec un token technique distinct.
 
@@ -186,7 +192,8 @@ Les frontières natives sont substituables pour vérifier erreurs et confirmatio
 sur chaque OS, en complément des tests avec de vrais processus.
 Contrats système : [Job Objects](https://learn.microsoft.com/windows/win32/procthread/job-objects),
 [comptabilité du job](https://learn.microsoft.com/windows/win32/api/winnt/ns-winnt-jobobject_basic_accounting_information)
-et [setpgid](https://pubs.opengroup.org/onlinepubs/9799919799/functions/setpgid.html).
+et [sessions Unix](https://man7.org/linux/man-pages/man2/setsid.2.html),
+avec [getsid sur macOS](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/getsid.2.html).
 
 ## Protocole interne
 

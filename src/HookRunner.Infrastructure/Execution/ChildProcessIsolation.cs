@@ -5,7 +5,7 @@ public static class ChildProcessIsolation
 {
     internal const string StartupGate = "HOOKRUNNER_CHILD_START_GATE";
 
-    /// <summary>Establishes Unix group membership and waits for supervisor authorization.</summary>
+    /// <summary>Establishes Unix session membership and waits for supervisor authorization.</summary>
     /// <param name="cancellationToken">Startup cancellation.</param>
     /// <returns>A task completing when containment is established.</returns>
     /// <remarks>Independently invoked consumers do not wait. The marker is removed before starting commands.</remarks>
@@ -25,15 +25,15 @@ public static class ChildProcessIsolation
     /// <param name="input">Supervisor's input pipe.</param>
     /// <param name="windows">Whether the supervisor has already assigned a Windows job.</param>
     /// <param name="cancellationToken">Startup cancellation.</param>
-    /// <param name="initializeGroup">Optional POSIX boundary used to verify initialization failure.</param>
+    /// <param name="initializeSession">Optional POSIX boundary used to verify initialization failure.</param>
     /// <returns>A task completing once the startup authorization is read.</returns>
     internal static async Task AuthorizeAsync(TextReader input, bool windows, CancellationToken cancellationToken,
-        Func<int, int, int>? initializeGroup = null)
+        Func<int>? initializeSession = null)
     {
-        Func<int, int, int> setProcessGroup = initializeGroup ?? UnixProcessGroupScope.SetProcessGroup;
+        Func<int> createSession = initializeSession ?? UnixProcessSessionScope.CreateSession;
         if (!windows)
         {
-            UnixProcessGroupScope.InitializeChild(setProcessGroup);
+            UnixProcessSessionScope.InitializeChild(createSession);
         }
 
         string? authorization = await input.ReadLineAsync(cancellationToken).ConfigureAwait(false);

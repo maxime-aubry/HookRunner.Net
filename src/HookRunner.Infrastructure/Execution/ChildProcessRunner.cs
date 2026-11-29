@@ -166,7 +166,7 @@ internal sealed class ChildProcessRunner(ChildProcessCommand command, Func<Proce
         }
     }
 
-    /// <summary>Stops and reaps the parent so it cannot create a process group after cleanup.</summary>
+    /// <summary>Stops and reaps the parent so it cannot create a process session after cleanup.</summary>
     /// <param name="process">Hook or command process.</param>
     /// <param name="cancellationToken">Technical termination deadline.</param>
     /// <returns>A task completing when the direct process exits.</returns>

@@ -19,9 +19,9 @@ internal static class CommandFixture
             await Task.Delay(Timeout.Infinite);
         }
 
-        if (args[0] == "orphan")
+        if (args[0] is "orphan" or "job-control-orphan")
         {
-            await SpawnThroughShellAsync(args[1]);
+            await SpawnThroughShellAsync(args[1], args[0] == "job-control-orphan");
             return 0;
         }
 
@@ -39,8 +39,9 @@ internal static class CommandFixture
 
     /// <summary>Starts a background descendant through a real shell, then confirms the shell has exited.</summary>
     /// <param name="output">Descendant PID file; the shell exit witness uses the same prefix.</param>
+    /// <param name="jobControl">Whether the Unix shell places its child in a separate job process group.</param>
     /// <returns>A task completing once the intermediate shell is gone.</returns>
-    private static async Task SpawnThroughShellAsync(string output)
+    private static async Task SpawnThroughShellAsync(string output, bool jobControl)
     {
         string assembly = Assembly.GetEntryAssembly()!.Location;
         ProcessStartInfo start = new() { UseShellExecute = false, CreateNoWindow = true };
@@ -52,7 +53,14 @@ internal static class CommandFixture
         else
         {
             start.FileName = "/bin/sh";
-            foreach (string argument in new[] { "-c", "dotnet \"$1\" --command-fixture wait \"$2\" &", "fixture", assembly, output })
+            string script = "dotnet \"$1\" --command-fixture wait \"$2\" &";
+            if (jobControl)
+            {
+                start.FileName = "bash";
+                script = "set -m; dotnet \"$1\" --command-fixture wait \"$2\" </dev/null >/dev/null 2>&1 &";
+            }
+
+            foreach (string argument in new[] { "-c", script, "fixture", assembly, output })
             {
                 start.ArgumentList.Add(argument);
             }

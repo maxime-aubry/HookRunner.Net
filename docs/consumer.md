@@ -235,12 +235,14 @@ is capped at its first 8,000 characters; instructions remain intact and the
 original command results remain complete. Pass raw outputs separately from
 instructions so the builder can distinguish them.
 
-The supervisor owns a Windows Job Object or a Unix process group for the
+The supervisor owns a Windows Job Object or a dedicated Unix session for the
 isolated hook and commands. Membership survives hook or intermediate shell
-exit. A startup handshake establishes membership before hook composition.
+exit, including separate process groups created by shell job control. A startup
+handshake establishes membership before hook composition. Unix cleanup refreshes
+the session's process inventory until every member has exited.
 Timeout cleanup forces termination and confirms the family is empty within
 five seconds; failure to confirm is a technical error. Commands must remain
-in that family; intentionally detached daemons are outside this tracking contract.
+in that family; daemons deliberately creating another session are outside this tracking contract.
 
 `fixtures/HookRunner.TestHost` is a deterministic test consumer, not a production
 hook library. After a Release build, run

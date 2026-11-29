@@ -12,16 +12,19 @@ public sealed class CommandExecutionTests
 {
     /// <summary>Family cleanup survives shell exit and distinguishes timeout from premature hook death.</summary>
     /// <param name="killHook">Whether to kill the hook before the unexpired deadline.</param>
+    /// <param name="mode">Shell fixture, including job control that creates a separate process group on Unix.</param>
     /// <returns>A task checking confirmed termination and the corresponding public outcome.</returns>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task FamilyTerminatesAfterTimeoutOrUnexpectedHookExit(bool killHook)
+    [InlineData(false, "command-orphans")]
+    [InlineData(true, "command-orphans")]
+    [InlineData(false, "command-job-control-orphans")]
+    [InlineData(true, "command-job-control-orphans")]
+    public async Task FamilyTerminatesAfterTimeoutOrUnexpectedHookExit(bool killHook, string mode)
     {
         using SolutionFixture fixture = new();
         string output = Path.Combine(fixture.Root, "descendant.pid");
         ChildProcessCommand command = ConsumerProgram.Command;
-        command = command with { Arguments = [.. command.Arguments, "--test-mode", "command-orphans", ""] };
+        command = command with { Arguments = [.. command.Arguments, "--test-mode", mode, ""] };
         ManualTimeProvider clock = new();
         using StringWriter diagnostics = new();
         Context context = new(new ProcessHookExecutor(command), diagnostics, new FileHookStateStore(), clock);

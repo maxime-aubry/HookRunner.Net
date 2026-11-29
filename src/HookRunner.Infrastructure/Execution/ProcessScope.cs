@@ -27,6 +27,6 @@ internal abstract class ProcessScope : IDisposable
             return new WindowsJobScope();
         }
 
-        return new UnixProcessGroupScope();
+        return new UnixProcessSessionScope();
     }
 }

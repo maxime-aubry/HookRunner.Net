@@ -156,7 +156,8 @@ NuGet dans `scripts/test-consumer-packages.ps1`.
 compose des commandes via l'injection standard de l'hôte.
 [`CommandFixture`](../../fixtures/HookRunner.TestHost/Commands/CommandFixture.cs)
 produit de longues sorties, enregistre les arguments dans le dossier choisi,
-ou lance un descendant par un shell qui quitte avant lui.
+ou lance un descendant par un shell qui quitte avant lui, avec ou sans contrôle
+des tâches créant un groupe distinct sous Unix.
 [`CommandExecutionTests`](../../tests/HookRunner.ExecutionTests/Integration/CommandExecutionTests.cs)
 observe les résultats complets, les verdicts et les diagnostics via l'hôte,
 puis utilise l'horloge contrôlée pour vérifier l'arrêt des orphelins, y compris

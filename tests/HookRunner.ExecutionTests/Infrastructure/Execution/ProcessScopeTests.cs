@@ -15,12 +15,21 @@ public sealed class ProcessScopeTests
     [Fact]
     public async Task SelectionDoesNotInvokeNativeApis()
     {
-        using ProcessScope windows = ProcessScope.Create(true);
-        using ProcessScope unix = ProcessScope.Create(false);
+        using ProcessScope windows = ProcessScope.Create("win-x64", null);
+        using ProcessScope unix = ProcessScope.Create("linux-x64", Path.GetTempPath());
         Assert.IsType<WindowsJobScope>(windows);
-        Assert.IsType<UnixProcessSessionScope>(unix);
+        Assert.IsType<LinuxCgroupScope>(unix);
         await windows.TerminateAsync(TestContext.Current.CancellationToken);
         await unix.TerminateAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>An unsupported platform fails before any hook is launched instead of using weak session tracking.</summary>
+    [Fact]
+    public void UnsupportedPlatformRequiresStrictContainment()
+    {
+        PlatformNotSupportedException failure = Assert.Throws<PlatformNotSupportedException>(() => ProcessScope.Create("osx-arm64", null));
+
+        Assert.Contains("No hook was started", failure.Message, StringComparison.Ordinal);
     }
 
     /// <summary>Job cleanup waits for zero active processes instead of assuming termination is synchronous.</summary>
@@ -126,233 +135,21 @@ public sealed class ProcessScopeTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scope.TerminateAsync(deadline.Token));
     }
 
-    /// <summary>POSIX cleanup confirms that all session members have exited, regardless of their group.</summary>
-    /// <returns>A task checking cleanup waits for an empty session inventory.</returns>
-    [Fact]
-    public async Task UnixSessionConfirmsAbsenceRatherThanOnlySendingKill()
-    {
-        using Process process = Process.GetCurrentProcess();
-        List<int> signals = [];
-        int inventories = 0;
-        using UnixProcessSessionScope scope = new((pid, signal) =>
-        {
-            Assert.Equal(42, pid);
-            signals.Add(signal);
-            return 0;
-        }, () =>
-        {
-            inventories++;
-            if (inventories < 3)
-            {
-                return [42];
-            }
-
-            return [];
-        }, pid => process.Id);
-        scope.Attach(process);
-
-        await scope.TerminateAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal([9, 9], signals);
-        Assert.Equal(3, inventories);
-    }
-
-    /// <summary>Permission errors cannot be confused with an already absent process family.</summary>
-    /// <param name="operation">Whether membership lookup or SIGKILL fails.</param>
-    /// <returns>A task checking the original errno remains available.</returns>
-    [Theory]
-    [InlineData("membership")]
-    [InlineData("kill")]
-    public async Task UnixNativeFailuresAreTechnical(string operation)
-    {
-        using Process process = Process.GetCurrentProcess();
-        using UnixProcessSessionScope scope = new((pid, signal) =>
-        {
-            Marshal.SetLastPInvokeError(13);
-            return -1;
-        }, () => [42], pid =>
-        {
-            if (operation == "membership")
-            {
-                Marshal.SetLastPInvokeError(13);
-                return -1;
-            }
-
-            return process.Id;
-        });
-        scope.Attach(process);
-
-        IOException failure = await Assert.ThrowsAsync<IOException>(() => scope.TerminateAsync(TestContext.Current.CancellationToken));
-
-        Assert.Equal(13, Assert.IsType<Win32Exception>(failure.InnerException).NativeErrorCode);
-    }
-
-    /// <summary>Discovery and signalling races cannot cause another invocation's processes to be killed.</summary>
-    /// <returns>A task checking unrelated, exited and reassigned process identifiers are ignored.</returns>
-    [Fact]
-    public async Task UnixSessionOnlyTerminatesItsOwnMembers()
-    {
-        using Process process = Process.GetCurrentProcess();
-        List<int> killed = [];
-        int inventories = 0;
-        int reassignedLookups = 0;
-        using UnixProcessSessionScope scope = new((pid, signal) =>
-        {
-            Assert.Equal(9, signal);
-            killed.Add(pid);
-            return 0;
-        }, () =>
-        {
-            if (inventories++ == 0)
-            {
-                return [42, 43, 44, 45];
-            }
-
-            return [];
-        }, pid =>
-        {
-            if (pid == 43 || (pid == 45 && reassignedLookups++ > 0))
-            {
-                return process.Id + 1;
-            }
-
-            if (pid == 44)
-            {
-                Marshal.SetLastPInvokeError(3);
-                return -1;
-            }
-
-            return process.Id;
-        });
-        scope.Attach(process);
-
-        await scope.TerminateAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal([42], killed);
-    }
-
-    /// <summary>An exit immediately before SIGKILL is expected recovery, not a technical failure.</summary>
-    /// <returns>A task checking ESRCH from signalling is confirmed by a fresh inventory.</returns>
-    [Fact]
-    public async Task UnixSessionConfirmsMembersThatExitBeforeSignalling()
-    {
-        using Process process = Process.GetCurrentProcess();
-        bool exited = false;
-        using UnixProcessSessionScope scope = new((pid, signal) =>
-        {
-            exited = true;
-            Marshal.SetLastPInvokeError(3);
-            return -1;
-        }, () =>
-        {
-            if (exited)
-            {
-                return [];
-            }
-
-            return [42];
-        }, pid => process.Id);
-        scope.Attach(process);
-
-        await scope.TerminateAsync(TestContext.Current.CancellationToken);
-
-        Assert.True(exited);
-    }
-
-    /// <summary>A parent disappearing during discovery can leave a child absent from the captured inventory.</summary>
-    /// <returns>A task verifying a fresh inventory finds and terminates that descendant before confirmation.</returns>
-    [Fact]
-    public async Task UnixSessionFindsDescendantsBornDuringDiscovery()
-    {
-        using Process process = Process.GetCurrentProcess();
-        bool descendantTerminated = false;
-        int inventories = 0;
-        using UnixProcessSessionScope scope = new((pid, signal) =>
-        {
-            Assert.Equal(43, pid);
-            Assert.Equal(9, signal);
-            descendantTerminated = true;
-            return 0;
-        }, () =>
-        {
-            inventories++;
-            if (inventories == 1)
-            {
-                return [42];
-            }
-
-            if (!descendantTerminated)
-            {
-                return [43];
-            }
-
-            return [];
-        }, pid =>
-        {
-            if (pid == 42)
-            {
-                Marshal.SetLastPInvokeError(3);
-                return -1;
-            }
-
-            return process.Id;
-        });
-        scope.Attach(process);
-
-        await scope.TerminateAsync(TestContext.Current.CancellationToken);
-
-        Assert.True(descendantTerminated, "The descendant born during discovery survived a confirmed cleanup.");
-    }
-
-    /// <summary>System inventory handles are released without signalling processes from other sessions.</summary>
-    /// <returns>A task verifying the real process inventory can be filtered through the native boundary.</returns>
-    [Fact]
-    public async Task UnixSessionIgnoresUnrelatedSystemProcesses()
-    {
-        using Process process = Process.GetCurrentProcess();
-        List<int> observed = [];
-        using UnixProcessSessionScope scope = new((pid, signal) => throw new InvalidOperationException("Unrelated process signalled."),
-            getSessionId: pid =>
-            {
-                observed.Add(pid);
-                return process.Id + 1;
-            });
-        scope.Attach(process);
-
-        await scope.TerminateAsync(TestContext.Current.CancellationToken);
-
-        Assert.Contains(process.Id, observed);
-    }
-
-    /// <summary>A persistent Unix session cannot be confirmed after the independent cleanup deadline.</summary>
-    /// <returns>A task checking the original technical deadline token remains observable.</returns>
-    [Fact]
-    public async Task UnixSessionConfirmationHasABoundedDeadline()
-    {
-        using Process process = Process.GetCurrentProcess();
-        using CancellationTokenSource deadline = new();
-        deadline.Cancel();
-        using UnixProcessSessionScope scope = new((pid, signal) => 0, () => [42], pid => process.Id);
-        scope.Attach(process);
-
-        OperationCanceledException failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scope.TerminateAsync(deadline.Token));
-
-        Assert.Equal(deadline.Token, failure.CancellationToken);
-    }
-
     /// <summary>The child cannot run hooks until group setup and supervisor authorization both succeed.</summary>
     /// <param name="authorization">Supervisor input, possibly absent or invalid.</param>
     /// <param name="valid">Whether the authorization is accepted.</param>
+    /// <param name="windows">Whether native containment is already established by the supervisor's Windows job.</param>
     /// <returns>A task checking both native setup and the startup gate.</returns>
     [Theory]
-    [InlineData("go\n", true)]
-    [InlineData("", false)]
-    [InlineData("unexpected\n", false)]
-    public async Task ChildStartupRequiresAuthorization(string authorization, bool valid)
+    [InlineData("go\n", true, false)]
+    [InlineData("", false, false)]
+    [InlineData("unexpected\n", false, false)]
+    [InlineData("go\n", true, true)]
+    public async Task ChildStartupRequiresAuthorization(string authorization, bool valid, bool windows)
     {
         using StringReader input = new(authorization);
         bool initialized = false;
-        Task startup = ChildProcessIsolation.AuthorizeAsync(input, false, TestContext.Current.CancellationToken, () =>
+        Task startup = ChildProcessIsolation.AuthorizeAsync(input, windows, TestContext.Current.CancellationToken, () =>
         {
             initialized = true;
             return 42;
@@ -366,7 +163,7 @@ public sealed class ProcessScopeTests
             await Assert.ThrowsAsync<IOException>(() => startup);
         }
 
-        Assert.True(initialized);
+        Assert.Equal(!windows, initialized);
     }
 
     /// <summary>Session initialization failure is technical, before the authorization is consumed.</summary>

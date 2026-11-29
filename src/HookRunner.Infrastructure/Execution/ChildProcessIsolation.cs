@@ -30,10 +30,10 @@ public static class ChildProcessIsolation
     internal static async Task AuthorizeAsync(TextReader input, bool windows, CancellationToken cancellationToken,
         Func<int>? initializeSession = null)
     {
-        Func<int> createSession = initializeSession ?? UnixProcessSessionScope.CreateSession;
+        Func<int> createSession = initializeSession ?? UnixProcessSession.CreateSession;
         if (!windows)
         {
-            UnixProcessSessionScope.InitializeChild(createSession);
+            UnixProcessSession.InitializeChild(createSession);
         }
 
         string? authorization = await input.ReadLineAsync(cancellationToken).ConfigureAwait(false);

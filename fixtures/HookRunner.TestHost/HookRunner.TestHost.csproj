@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><UseAppHost>true</UseAppHost></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><UseAppHost>true</UseAppHost><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/HookRunner.Domain/HookRunner.Domain.csproj" />
     <ProjectReference Include="../../src/HookRunner.Application/HookRunner.Application.csproj" />

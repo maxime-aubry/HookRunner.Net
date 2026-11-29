@@ -9,6 +9,12 @@ namespace HookRunner.ExecutionTests;
 [Collection("Processes")]
 public sealed class ProcessExecutionTests
 {
+    /// <summary>Real hook execution requires a supported strict containment backend.</summary>
+    public ProcessExecutionTests()
+    {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "Strict native macOS containment is unavailable; the refusal path is tested separately.");
+    }
+
     /// <summary>Le budget de démarrage est conservé et l'échéance arrête un hook C# ignorant toute annulation.</summary>
     /// <returns>Une tâche vérifiant le code 0 et la terminaison forcée de l'enfant à l'échéance.</returns>
     [Fact]

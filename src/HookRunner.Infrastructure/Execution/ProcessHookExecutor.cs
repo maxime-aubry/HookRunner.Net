@@ -5,9 +5,24 @@ namespace HookRunner.Infrastructure;
 /// <summary>
 /// Exécuteur isolé utilisant un processus consommateur et des fichiers temporaires de transport.
 /// </summary>
-/// <param name="command">Commande de relancement du programme consommateur.</param>
-public sealed class ProcessHookExecutor(ChildProcessCommand command) : IIsolatedHookExecutor
+public sealed class ProcessHookExecutor : IIsolatedHookExecutor
 {
+    private readonly ChildProcessCommand command;
+    private readonly Func<ProcessScope>? scopeFactory;
+
+    /// <summary>Uses the platform's verified containment backend for the consumer child.</summary>
+    /// <param name="command">Consumer executable and initial arguments.</param>
+    public ProcessHookExecutor(ChildProcessCommand command) : this(command, null) { }
+
+    /// <summary>Allows the native family boundary to be substituted without replacing process or transport behavior.</summary>
+    /// <param name="command">Deterministic consumer executable and arguments.</param>
+    /// <param name="scopeFactory">Native scope substitute, or null for verified platform containment.</param>
+    internal ProcessHookExecutor(ChildProcessCommand command, Func<ProcessScope>? scopeFactory)
+    {
+        this.command = command;
+        this.scopeFactory = scopeFactory;
+    }
+
     /// <summary>
     /// Transmet la requête par fichiers temporaires à un processus enfant et valide son résultat versionné.
     /// </summary>
@@ -38,7 +53,7 @@ public sealed class ProcessHookExecutor(ChildProcessCommand command) : IIsolated
     {
         using ChildHookTransport transport = new();
         await transport.WriteRequestAsync(request, cancellationToken).ConfigureAwait(false);
-        ChildProcessRunner runner = new(command);
+        ChildProcessRunner runner = new(command, scopeFactory);
         int exitCode = await runner.RunAsync(request.Options.DefaultWorkingDirectory, transport.RequestPath,
             transport.ResultPath, cancellationToken).ConfigureAwait(false);
         return await transport.ReadResultAsync(exitCode, cancellationToken).ConfigureAwait(false);

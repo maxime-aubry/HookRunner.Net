@@ -19,14 +19,21 @@ internal abstract class ProcessScope : IDisposable
 
     /// <summary>Chooses the operating-system adapter.</summary>
     /// <returns>An owned process-family scope.</returns>
-    /// <param name="windows">Whether the host uses Windows process jobs.</param>
-    public static ProcessScope Create(bool windows)
+    /// <param name="runtimeIdentifier">Host runtime identifier requiring a verified containment backend.</param>
+    /// <param name="delegatedRoot">Linux cgroup v2 delegation; unused by Windows.</param>
+    /// <exception cref="PlatformNotSupportedException">No verified strict containment backend exists for the platform.</exception>
+    public static ProcessScope Create(string runtimeIdentifier, string? delegatedRoot)
     {
-        if (windows)
+        if (runtimeIdentifier.StartsWith("win-", StringComparison.Ordinal))
         {
             return new WindowsJobScope();
         }
 
-        return new UnixProcessSessionScope();
+        if (runtimeIdentifier.StartsWith("linux-", StringComparison.Ordinal))
+        {
+            return new LinuxCgroupScope(delegatedRoot);
+        }
+
+        throw new PlatformNotSupportedException("Strict process-family containment is unavailable on this platform. No hook was started. Use Windows Job Objects or Linux with a delegated cgroup v2 directory.");
     }
 }

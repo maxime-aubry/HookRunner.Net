@@ -129,7 +129,7 @@ unique couvrant l'attente du verrou, le démarrage et l'exécution isolée. La c
 utilise un délai technique distinct de cinq secondes. `StateFilePath` est
 préparé et transmis ; un fichier d'état atomique conserve les compteurs entre lancements.
 Un succès remet le compteur à zéro ; erreurs techniques et timeouts le conservent.
-Les services de commandes et de prompts restent à implémenter. La présence d'un modèle
+Le service de commandes locales est disponible ; les prompts restent à implémenter. La présence d'un modèle
 ou d'une valeur d'énumération ne signifie pas que le traitement associé existe.
 
 ## Conventions de lecture et de maintenance

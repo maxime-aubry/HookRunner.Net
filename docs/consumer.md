@@ -235,14 +235,26 @@ is capped at its first 8,000 characters; instructions remain intact and the
 original command results remain complete. Pass raw outputs separately from
 instructions so the builder can distinguish them.
 
-The supervisor owns a Windows Job Object or a dedicated Unix session for the
-isolated hook and commands. Membership survives hook or intermediate shell
-exit, including separate process groups created by shell job control. A startup
-handshake establishes membership before hook composition. Unix cleanup refreshes
-the session's process inventory until every member has exited.
-Timeout cleanup forces termination and confirms the family is empty within
-five seconds; failure to confirm is a technical error. Commands must remain
-in that family; daemons deliberately creating another session are outside this tracking contract.
+The supervisor uses a Windows Job Object or a Linux cgroup v2 subtree for the
+isolated hook and its descendants. A startup handshake establishes membership
+before hook composition. Kernel membership survives shell exit, `setsid` and
+environment cleanup. Timeout cleanup kills the whole family and confirms it is
+empty within a separate five-second technical budget; failure is a technical
+error with code `2`, without changing the business counter.
+
+Linux requires a delegated cgroup v2 directory exposing `cgroup.kill`. Set
+`HOOKRUNNER_CGROUP_ROOT` to its absolute path and launch the consumer inside that
+delegated hierarchy. The account must be permitted to create child cgroups and
+move its gated child into them. An administrator or service manager must provide
+this delegation; the library does not elevate privileges. Repository validation
+uses `bash scripts/with-test-cgroup.sh <command>`, which creates an isolated
+temporary delegation using passwordless sudo and removes it afterwards.
+
+**Native hook execution on macOS is currently refused.** No verified strict
+containment backend is implemented there. The consumer returns a diagnostic and
+code `2` before starting the hook. Missing Linux delegation is also an explicit
+technical failure; neither case falls back to session or environment-marker
+tracking. macOS native execution requires a future verified containment backend.
 
 `fixtures/HookRunner.TestHost` is a deterministic test consumer, not a production
 hook library. After a Release build, run

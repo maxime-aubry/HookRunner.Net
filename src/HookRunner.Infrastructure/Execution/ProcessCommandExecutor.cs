@@ -10,19 +10,7 @@ public sealed class ProcessCommandExecutor : ICommandExecutor
     public async Task<CommandResult> ExecuteAsync(CommandRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ProcessStartInfo start = new(request.FileName)
-        {
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-            WorkingDirectory = request.WorkingDirectory,
-        };
-        foreach (string argument in request.Arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
+        ProcessStartInfo start = RedirectedProcessStartInfo.Create(request.FileName, request.Arguments, request.WorkingDirectory);
 
         cancellationToken.ThrowIfCancellationRequested();
         using Process process = Process.Start(start)!;

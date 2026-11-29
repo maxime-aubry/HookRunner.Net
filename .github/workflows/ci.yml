@@ -53,11 +53,21 @@ jobs:
           cache: true
           cache-dependency-path: '**/packages.lock.json'
       - name: Build, test, and enforce coverage
+        if: runner.os != 'Linux'
         shell: pwsh
         run: ./scripts/validate.ps1 -Task BuildTest -Locked
+      - name: Build, test, and enforce coverage with Linux containment
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash scripts/with-test-cgroup.sh pwsh -NoProfile -File scripts/validate.ps1 -Task BuildTest -Locked
       - name: Verify NuGet consumer and child execution
+        if: runner.os != 'Linux'
         shell: pwsh
         run: ./scripts/test-consumer-packages.ps1
+      - name: Verify NuGet consumer with Linux containment
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash scripts/with-test-cgroup.sh pwsh -NoProfile -File scripts/test-consumer-packages.ps1
       - name: Coverage summary
         if: always()
         shell: pwsh

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace HookRunner.Infrastructure;
 
@@ -11,7 +12,8 @@ internal sealed class ChildProcessRunner(ChildProcessCommand command, Func<Proce
 
     /// <summary>Selects the native process-family implementation without exposing platform details to callers.</summary>
     /// <returns>A new scope owned by the invocation.</returns>
-    private static ProcessScope CreateNativeScope() => ProcessScope.Create(OperatingSystem.IsWindows());
+    private static ProcessScope CreateNativeScope()
+        => ProcessScope.Create(RuntimeInformation.RuntimeIdentifier, Environment.GetEnvironmentVariable(LinuxCgroupScope.RootVariable));
 
     /// <summary>Lance le consommateur en mode enfant et attend sa terminaison avec drainage des flux.</summary>
     /// <param name="workingDirectory">Dossier de travail du processus enfant.</param>
@@ -37,19 +39,7 @@ internal sealed class ChildProcessRunner(ChildProcessCommand command, Func<Proce
     /// <returns>Les paramètres de lancement avec les trois flux standard redirigés et sans fenêtre.</returns>
     private ProcessStartInfo CreateStartInfo(string workingDirectory, string requestPath, string resultPath)
     {
-        ProcessStartInfo start = new(command.FileName)
-        {
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-            WorkingDirectory = workingDirectory,
-        };
-        foreach (string argument in command.Arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
+        ProcessStartInfo start = RedirectedProcessStartInfo.Create(command.FileName, command.Arguments, workingDirectory);
 
         start.ArgumentList.Add(ChildHookProtocol.Command);
         start.ArgumentList.Add(requestPath);

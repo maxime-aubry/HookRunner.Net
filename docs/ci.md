@@ -23,7 +23,14 @@ without an installed agent or model. This runs in every OS test job.
 
 Full build/test/coverage runs on Ubuntu 24.04 x64, Windows Server 2025 x64 and
 macOS 15 Arm64. These are representative supported systems, not evidence of
-every OS version or CPU architecture. Formatting and security run once on Linux.
+every OS version or CPU architecture. macOS currently validates compilation,
+portable contracts and explicit refusal of unsupported strict containment;
+native hook execution scenarios are skipped, not claimed as supported.
+Linux BuildTest and NuGet-consumer checks run through
+`scripts/with-test-cgroup.sh`, which uses passwordless sudo to create a temporary
+cgroup v2 delegation, launches validation inside it, and removes only that
+validation subtree afterwards. Local Linux validation requires equivalent
+delegation or this wrapper. Formatting and security run once on Linux.
 The exact SDK comes from `global.json`, not the runner's preinstalled default.
 
 ## Controls

@@ -23,13 +23,17 @@ public sealed class CommandsHook(ICommandExecutor commands) : HookStrategy
         using JsonDocument document = JsonDocument.Parse(invocation.OriginalJson);
         string output = document.RootElement.GetProperty("observation_path").GetString()!;
         string? mode = Environment.GetEnvironmentVariable("HOOKRUNNER_TEST_MODE");
-        if (mode is "command-orphans" or "command-job-control-orphans")
+        if (mode is "command-orphans" or "command-job-control-orphans" or "command-session-orphans")
         {
             await File.WriteAllTextAsync(output + ".hook", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture), cancellationToken);
             string fixtureMode = "orphan";
             if (mode == "command-job-control-orphans")
             {
                 fixtureMode = "job-control-orphan";
+            }
+            else if (mode == "command-session-orphans")
+            {
+                fixtureMode = "session-orphan";
             }
 
             await commands.ExecuteAsync(new CommandRequest("dotnet", [assembly, "--command-fixture", fixtureMode, output], options.SolutionRoot), cancellationToken);

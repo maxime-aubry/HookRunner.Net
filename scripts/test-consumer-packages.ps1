@@ -12,7 +12,7 @@ try {
     }
     @'
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><IsPackable>false</IsPackable></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><IsPackable>false</IsPackable><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="HookRunner.Cli" VersionOverride="1.0.0" />
     <PackageReference Include="Scrutor" />
@@ -40,6 +40,17 @@ try {
     '<Solution />' | Set-Content -Encoding UTF8 -LiteralPath "$smoke/Consumer.slnx"
     $observation = Join-Path $smoke 'observation.json'
     $inputJson = @{ session_id = 'package-session'; hook_event_name = 'Stop'; cwd = $smoke; observation_path = $observation } | ConvertTo-Json -Compress
+    $consumerIsMacOS = $false
+    if ($env:OS -ne 'Windows_NT') { $consumerIsMacOS = (& uname -s) -eq 'Darwin' }
+    if ($consumerIsMacOS) {
+        $diagnosticPath = Join-Path $smoke 'containment-refusal.txt'
+        $inputJson | & $dotnet "$consumer/bin/Release/net11.0/Consumer.dll" execute INSPECT --agent codex 2> $diagnosticPath
+        if ($LASTEXITCODE -ne 2 -or (Get-Content -Raw -LiteralPath $diagnosticPath) -notmatch 'Strict process-family containment is unavailable') {
+            throw 'The NuGet consumer did not refuse unsupported strict macOS containment.'
+        }
+        'NuGet consumer correctly refused unsupported strict macOS containment; native hook execution was not tested.'
+        return
+    }
     foreach ($agent in @('codex', 'claude')) {
         if (Test-Path -LiteralPath $observation) { Remove-Item -LiteralPath $observation }
         $inputJson | & $dotnet "$consumer/bin/Release/net11.0/Consumer.dll" execute INSPECT --agent $agent

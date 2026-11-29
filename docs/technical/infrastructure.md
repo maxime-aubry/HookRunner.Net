@@ -166,23 +166,40 @@ drainage concurrent des deux sorties et attente annulable. Les résultats resten
 complets et ne sont pas recopiés sur les flux du superviseur.
 
 [`ProcessScope`](../../src/HookRunner.Infrastructure/Execution/ProcessScope.cs)
-sélectionne une famille native possédée par le superviseur. Sous Windows,
-[`WindowsJobScope`](../../src/HookRunner.Infrastructure/Execution/WindowsJobScope.cs)
-affecte l'enfant à un Job Object avant de lui donner l'autorisation de composer
-les services. L'arrêt utilise `TerminateJobObject` puis interroge le nombre de
-processus actifs jusqu'à zéro. Sous Unix,
-[`UnixProcessSessionScope`](../../src/HookRunner.Infrastructure/Execution/UnixProcessSessionScope.cs)
-conserve l'identité de la session dédiée créée dans l'enfant par `setsid`.
-Les groupes créés par le contrôle des tâches d'un shell restent dans cette
-session, même après la disparition du hook ou du shell. L'arrêt renouvelle
-l'inventaire des processus, sélectionne les membres par `getsid`, revérifie leur
-appartenance avant SIGKILL et attend un inventaire sans membre. Seul ESRCH
-est récupéré comme une disparition concurrente attendue ; les processus des
-autres sessions ne sont pas signalés. Une disparition pendant la découverte
-impose un nouvel inventaire avant confirmation : le parent disparu peut avoir
-créé un enfant après la capture des PID.
-Les erreurs natives conservent leur cause dans une `IOException` ; un délai de
-cinq secondes borne l'arrêt et sa confirmation, avec un token technique distinct.
+sélectionne une frontière de confinement vérifiable, possédée par le superviseur.
+Sous Windows, [`WindowsJobScope`](../../src/HookRunner.Infrastructure/Execution/WindowsJobScope.cs)
+affecte l'enfant à un Job Object avant l'autorisation de composer les services.
+L'arrêt utilise `TerminateJobObject`, puis vérifie que le nombre de processus actifs
+est nul.
+
+Sous Linux, [`LinuxCgroupScope`](../../src/HookRunner.Infrastructure/Execution/LinuxCgroupScope.cs)
+crée un cgroup par invocation dans la délégation indiquée par
+`HOOKRUNNER_CGROUP_ROOT`. Le consommateur doit déjà être lancé dans cette
+sous-hiérarchie déléguée, avec les droits nécessaires à la création de cgroups
+et à la migration de ses enfants. [`LinuxCgroupSystem`](../../src/HookRunner.Infrastructure/Execution/LinuxCgroupSystem.cs)
+vérifie le type de système de fichiers par `statfs`, exige `cgroup.kill`, affecte
+le hook via `cgroup.procs` avant l'autorisation de démarrage, puis écrit `1` dans
+`cgroup.kill` et attend `populated 0` dans `cgroup.events`. Le noyau conserve les
+descendants même après changement de session, nettoyage d'environnement, mort
+du hook ou du shell intermédiaire. Les sous-cgroups éventuels sont inclus.
+La suppression ne concerne que la sous-hiérarchie unique créée pour l'invocation.
+Les erreurs de délégation, d'arrêt, de comptabilité ou de suppression restent
+techniques ; aucune erreur n'est assimilée à un inventaire vide.
+
+Sur macOS et les autres plateformes sans backend strict implémenté, le moteur
+refuse l'exécution avec un diagnostic et le code `2`, avant de lancer le hook.
+Il n'utilise aucun repli vers une simple session Unix ou un marqueur d'environnement.
+Ce refus explicite applique la garantie stricte retenue le 29 novembre 2026.
+La séparation de session par [`UnixProcessSession`](../../src/HookRunner.Infrastructure/Execution/UnixProcessSession.cs)
+reste utilisée au démarrage Linux pour isoler le terminal ; elle ne prouve pas
+l'appartenance à la famille supervisée.
+
+La phase d'arrêt et de confirmation utilise un délai technique distinct de cinq
+secondes. Aucun processus d'inventaire externe ni nouveau budget de drainage
+n'est ajouté à cette échéance.
+[`RedirectedProcessStartInfo`](../../src/HookRunner.Infrastructure/Execution/RedirectedProcessStartInfo.cs)
+centralise les paramètres de lancement et les arguments littéraux communs aux
+commandes et au processus isolé. La barrière reste préparée par la supervision.
 
 [`ChildProcessIsolation`](../../src/HookRunner.Infrastructure/Execution/ChildProcessIsolation.cs)
 réalise la barrière de démarrage avec le marqueur interne d'environnement et stdin.
@@ -192,8 +209,8 @@ Les frontières natives sont substituables pour vérifier erreurs et confirmatio
 sur chaque OS, en complément des tests avec de vrais processus.
 Contrats système : [Job Objects](https://learn.microsoft.com/windows/win32/procthread/job-objects),
 [comptabilité du job](https://learn.microsoft.com/windows/win32/api/winnt/ns-winnt-jobobject_basic_accounting_information)
-et [sessions Unix](https://man7.org/linux/man-pages/man2/setsid.2.html),
-avec [getsid sur macOS](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/getsid.2.html).
+et [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html),
+et [sessions Unix](https://man7.org/linux/man-pages/man2/setsid.2.html).
 
 ## Protocole interne
 

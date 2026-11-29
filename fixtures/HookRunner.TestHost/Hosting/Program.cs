@@ -37,6 +37,11 @@ internal static class Program
         }
 
         string? mode = Environment.GetEnvironmentVariable("HOOKRUNNER_TEST_MODE");
+        if (args.Length == 3 && args[0] == ChildHookProtocol.Command && mode == "missing-result")
+        {
+            return 0;
+        }
+
         if (args.Length == 3 && args[0] == ChildHookProtocol.Command && mode == "invalid-result")
         {
             await File.WriteAllTextAsync(args[2], Environment.GetEnvironmentVariable("HOOKRUNNER_TEST_RESULT"));

@@ -157,7 +157,9 @@ compose des commandes via l'injection standard de l'hôte.
 [`CommandFixture`](../../fixtures/HookRunner.TestHost/Commands/CommandFixture.cs)
 produit de longues sorties, enregistre les arguments dans le dossier choisi,
 ou lance un descendant par un shell qui quitte avant lui, avec ou sans contrôle
-des tâches créant un groupe distinct sous Unix.
+des tâches créant un groupe distinct sous Unix, ou avec un descendant qui crée
+une nouvelle session par `setsid` après un lancement avec `env -i`, avant de
+publier son PID.
 [`CommandExecutionTests`](../../tests/HookRunner.ExecutionTests/Integration/CommandExecutionTests.cs)
 observe les résultats complets, les verdicts et les diagnostics via l'hôte,
 puis utilise l'horloge contrôlée pour vérifier l'arrêt des orphelins, y compris
@@ -167,6 +169,19 @@ vérifie annulation et pannes de lancement par la frontière publique.
 [`ProcessScopeTests`](../../tests/HookRunner.ExecutionTests/Infrastructure/Execution/ProcessScopeTests.cs)
 vérifie les contrats natifs et leurs pannes par substitution à cette frontière,
 sans invoquer un noyau d'un autre système.
+[`LinuxCgroupTests`](../../tests/HookRunner.ExecutionTests/Infrastructure/Execution/LinuxCgroupTests.cs)
+vérifie la délégation obligatoire, les pannes du système de fichiers noyau,
+l'attente de `populated 0` et la borne de confirmation. Les tests de processus
+Linux s'exécutent dans la délégation temporaire de `scripts/with-test-cgroup.sh`.
+[`ContainmentRequirementsTests`](../../tests/HookRunner.ExecutionTests/Integration/ContainmentRequirementsTests.cs)
+vérifie le diagnostic technique et le compteur inchangé lors du refus macOS.
+Les scénarios natifs nécessitant ce backend indisponible y sont explicitement
+ignorés ; ils ne constituent pas une validation d'exécution macOS.
+[`ChildProtocolTests`](../../tests/HookRunner.ExecutionTests/Infrastructure/Execution/ChildProtocolTests.cs)
+préserve sur chaque OS la vérification du protocole complet, du succès et des
+résultats invalides via `IIsolatedHookExecutor`, avec de vrais enfants de fixture
+sans descendants et une frontière native substituée. Il ne valide pas le
+confinement macOS et ne rend aucun contournement accessible au consommateur.
 [`ProcessCleanupFailureTests`](../../tests/HookRunner.ExecutionTests/Infrastructure/Execution/ProcessCleanupFailureTests.cs)
 injecte une panne de terminaison native avec un descendant réel qui garde
 les flux ouverts : le diagnostic doit être restitué sans attendre EOF ni

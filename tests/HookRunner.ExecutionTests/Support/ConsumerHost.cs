@@ -28,6 +28,7 @@ internal sealed class ConsumerHost(string directory, bool useAppHost = false, bo
     public async Task<HostResult> RunCancellableAsync(string[] arguments, string json, HostSimulation? simulation,
         CancellationToken cancellationToken)
     {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "Native hook execution is refused until a strict macOS containment backend is available.");
         ProcessStartInfo start = CreateStartInfo(arguments, simulation);
         using Process process = Process.Start(start)!;
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

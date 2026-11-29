@@ -10,6 +10,12 @@ namespace HookRunner.ExecutionTests;
 [Collection("Processes")]
 public sealed class CommandExecutionTests
 {
+    /// <summary>Native integration requires an available strict containment backend.</summary>
+    public CommandExecutionTests()
+    {
+        Assert.SkipWhen(OperatingSystem.IsMacOS(), "Strict native macOS containment is unavailable; the refusal path is tested separately.");
+    }
+
     /// <summary>Family cleanup survives shell exit and distinguishes timeout from premature hook death.</summary>
     /// <param name="killHook">Whether to kill the hook before the unexpired deadline.</param>
     /// <param name="mode">Shell fixture, including job control that creates a separate process group on Unix.</param>
@@ -19,6 +25,8 @@ public sealed class CommandExecutionTests
     [InlineData(true, "command-orphans")]
     [InlineData(false, "command-job-control-orphans")]
     [InlineData(true, "command-job-control-orphans")]
+    [InlineData(false, "command-session-orphans")]
+    [InlineData(true, "command-session-orphans")]
     public async Task FamilyTerminatesAfterTimeoutOrUnexpectedHookExit(bool killHook, string mode)
     {
         using SolutionFixture fixture = new();

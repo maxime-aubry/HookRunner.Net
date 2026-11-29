@@ -18,7 +18,7 @@ Each task stops on a failed native command; no `continue-on-error` is used.
 CI restores NuGet lock files in locked mode and caches packages by lock content.
 After the coverage gate, `scripts/test-consumer-packages.ps1` packs the four
 libraries and builds an independent console host with package references from
-a checkout-local feed. It executes a Codex invocation and its child process
+a checkout-local feed. It executes Codex and Claude invocations and their child processes
 without an installed agent or model. This runs in every OS test job.
 
 Full build/test/coverage runs on Ubuntu 24.04 x64, Windows Server 2025 x64 and

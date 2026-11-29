@@ -1,4 +1,4 @@
-# Executing a consumer hook from Codex
+# Executing a consumer hook from Codex or Claude
 
 Install the stable .NET 11 SDK specified in `global.json`. Your executable
 references the `HookRunner.Cli` NuGet package, Scrutor, and
@@ -99,8 +99,70 @@ native Codex hook command. Codex supplies the event object on stdin, including
 [Codex hooks](https://learn.chatgpt.com/docs/hooks) for native event wiring.
 
 `InvocationData` exposes agent, event, session, working directory, optional
-project information, and the original JSON unchanged. Codex has no common
+project information, and the original JSON unchanged. Neither adapter maps a common
 project field, so `Project` is null. Additional fields remain in `OriginalJson`.
+
+For Claude, use the same consumer and registered strategies with an explicit
+`--agent claude`:
+
+```text
+dotnet run --project ./Hooks -- execute my_hook --agent claude
+```
+
+Claude supplies the same required `session_id`, `hook_event_name`, and `cwd`
+fields on stdin. The session and event must be nonempty strings and `cwd` an
+existing absolute directory. Missing or unknown `--agent`, unreadable JSON or
+an unusable session produces a diagnostic on stderr and exit `2`, before any
+hook executes or counters change. There is no fallback session.
+
+Wire commands in Claude's native `.claude/settings.json`, for example:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "dotnet /absolute/path/to/Hooks.dll execute my_hook --agent claude",
+            "timeout": 130
+          },
+          {
+            "type": "command",
+            "command": "dotnet /absolute/path/to/Hooks.dll execute another_hook --agent claude",
+            "timeout": 130
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Replace the executable path and register each named strategy in your consumer.
+Quote paths containing spaces for your native shell (and escape quotes in JSON).
+Set Claude's timeout above HookRunner's effective budget plus its termination
+confirmation time if you need HookRunner's final diagnostic.
+
+Each command starts an independent invocation of one hook. Claude controls
+ordering, concurrency and handling of individual results. HookRunner neither
+routes events nor aggregates commands. With no HookRunner command configured
+for an event, HookRunner does no work and changes no counters.
+
+The adapter preserves event names, including `PreToolUse`, `PostToolUse`,
+`UserPromptSubmit`, `SessionStart`, `SessionEnd`, `SubagentStop` and
+`Notification`; it is not restricted to `Stop`. HookRunner returns only `0`/`2`
+and textual stderr, without structured permission or worktree decisions.
+Claude decides what these codes mean for the native event: `PreToolUse` can
+block a tool call, while `PostToolUse` cannot undo a completed tool call and
+`Notification` ignores exit code and stderr. An informational event remains
+informational even when HookRunner returns `2`; its correction request still
+consumes the shared counter for that hook, agent and session. Three such
+requests exhaust the default budget before a subsequent `Stop` request.
+Codex and Claude counters remain separate even with the same session string.
+See the [Claude hooks reference](https://code.claude.com/docs/en/hooks) for
+native wiring, event input and exit-code behavior.
 
 The first ascending directory from the event's `cwd` containing a `.sln` or
 `.slnx` is the solution root. With no project selection, `HookOptions.Projects`
@@ -128,7 +190,7 @@ The default child command reopens the current .NET executable or entry assembly.
 Hosts needing another launcher can supply a `ChildProcessCommand` to
 `HookRunnerHost.RunAsync`, with the executable and its fixed arguments. Both
 entry modes must call the same composition callback. HookRunner appends its
-internal child arguments; these are separate from native Codex commands.
+internal child arguments; these are separate from native agent commands.
 
 The global timeout defaults to 120 seconds, is configurable through
 `HookRunner:TimeoutSeconds`, and can be overridden with `--timeout <seconds>`.
@@ -141,10 +203,10 @@ emits a diagnostic and returns `2`. Late hook results are ignored. Forced stop
 does not guarantee hook cleanup or roll back file changes.
 
 This milestone implements the Codex execution path (#6), global timeout (#7),
-persistent correction counters (#8), and project selection (#10).
+persistent correction counters (#8), project selection (#10), and Claude events (#11).
 The following capabilities remain in their own tickets:
 further concurrency scenarios (#9),
-Claude events (#11), local commands (#12), and prompts (#13–#14).
+local commands (#12), and prompts (#13–#14).
 
 `fixtures/HookRunner.TestHost` is a deterministic test consumer, not a production
 hook library. After a Release build, run

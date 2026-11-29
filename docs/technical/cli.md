@@ -22,19 +22,44 @@ du consommateur s'exécute après ces valeurs par défaut et peut les remplacer.
 Il est réutilisé dans chaque processus ; il doit donc reconstruire les mêmes
 stratégies et leurs dépendances sans dépendre d'instances du superviseur.
 
-`ReadRunHookRequestAsync` analyse la commande avant de lire stdin jusqu'à sa fin,
-adapte l'événement Codex et construit la requête. `RunSupervisorAsync` orchestre
+`ReadRunHookRequestAsync` analyse la commande et résout l'adapter de l'agent explicite
+avant de lire stdin jusqu'à sa fin, puis construit la requête. `RunSupervisorAsync` orchestre
 cette préparation puis appelle `RunHookUseCase` et propage le code de réponse.
 La configuration différée n'est résolue que sur ce parcours.
+
+## Sélection et extension des agents
+
+[AgentEventAdapters](../../src/HookRunner.Cli/Hosting/AgentEventAdapters.cs)
+indexe les enregistrements
+[IAgentEventAdapter](../../src/HookRunner.Application/Hooks/IAgentEventAdapter.cs)
+avec `StringComparer.Ordinal`. Les identifiants vides ou dupliqués sont des erreurs
+de composition ; un identifiant demandé inconnu est refusé sans adapter de secours.
+Ces erreurs surviennent avant la lecture de stdin, l'exécution du hook et l'accès à l'état.
+Le registre est résolu uniquement dans le superviseur ; l'enfant reçoit déjà les données neutres.
+
+Les agents `codex` et `claude` sont enregistrés par défaut avec
+[CommonEnvelopeEventAdapter](infrastructure.md#adaptateur-denveloppe-commune).
+Le callback du consommateur peut ajouter un autre protocole :
+
+```csharp
+services.AddSingleton<IAgentEventAdapter, CustomEventAdapter>();
+```
+
+La propriété `Agent` de cette implémentation détermine la valeur de `--agent`.
+Son ajout ne nécessite aucune modification du parseur ni du routage.
+Pour remplacer un protocole existant, retirer son enregistrement avant d'ajouter
+le nouvel adapter : ajouter un deuxième identifiant identique est refusé.
 
 ## Analyse des arguments
 
 [RunHookArgumentsParser](../../src/HookRunner.Cli/Arguments/RunHookArgumentsParser.cs)
-accepte `execute <nom> --agent codex`, avec `--timeout` et `--projects`
+accepte `execute <nom> --agent <identifiant>`, avec `--timeout` et `--projects`
 facultatifs. `ParseOptions` exige des paires nom-valeur uniques et refuse les
-options inconnues. Le timeout absent reste `null`. Les projets sont séparés
+options inconnues. L'identifiant d'agent doit être non vide ; il est conservé tel quel
+et sa prise en charge est vérifiée par le registre. Le timeout absent reste `null`. Les projets sont séparés
 par virgules, avec retrait des espaces périphériques ; leur résolution ne
-relève pas de cet analyseur.
+relève pas de cet analyseur. Le résultat associe les arguments applicatifs et
+l'agent choisi ; ce dernier reste à la frontière CLI pour choisir l'adaptateur.
 
 Par exemple, `execute inspect --agent codex --projects Api,Worker` transmet
 les deux projets résolus au hook dans une seule invocation. Une valeur explicite

@@ -99,7 +99,7 @@ public sealed class CliTests
         yield return new(["execute", "--agent", "codex"]);
         yield return new(["execute", "hook"]);
         yield return new(["execute", "hook", "--agent"]);
-        yield return new(["execute", "hook", "--agent", "claude"]);
+        yield return new(["execute", "hook", "--agent", "unknown"]);
         yield return new(["execute", "hook", "--agent", "codex", "--agent", "codex"]);
         yield return new(["execute", "hook", "--agent", "codex", "--unknown", "value"]);
         foreach (string timeout in new[] { "", "0", "-1", "+1", " 1", "1 ", "1.5", "1e2", "text", "2147483648" })

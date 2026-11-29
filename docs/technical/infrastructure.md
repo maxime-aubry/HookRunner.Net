@@ -4,13 +4,23 @@
 d'Application et ne déplacent aucune règle métier dans les protocoles.
 Les commentaires XML des sources détaillent les paramètres, retours et erreurs.
 
-## CodexEventAdapter
+## Adaptateur d'enveloppe commune
 
-[Source](../../src/HookRunner.Infrastructure/Agents/Codex/CodexEventAdapter.cs).
+[CommonEnvelopeEventAdapter](../../src/HookRunner.Infrastructure/Agents/CommonEnvelopeEventAdapter.cs)
+implémente [IAgentEventAdapter](../../src/HookRunner.Application/Hooks/IAgentEventAdapter.cs).
+Son constructeur reçoit l'identifiant d'agent et le nom utilisé dans les diagnostics,
+tous deux non vides. La composition CLI enregistre une instance pour `codex` et
+une pour `claude` ; elles partagent le même format sans wrappers propres à chaque agent.
 `Parse` exige un objet JSON avec `session_id`, `hook_event_name` et `cwd`
-non vides. Le dossier doit être absolu et existant. `RequiredString` centralise
-la validation des champs. L'invocation conserve exactement le JSON d'origine,
-porte l'agent `codex` et n'invente pas de projet ni de session de secours.
+non vides. Le dossier doit être absolu et existant.
+L'invocation conserve exactement le JSON d'origine,
+porte l'identifiant configuré sans normalisation et n'invente pas de projet ni de session de secours.
+Les noms d'événements restent inchangés, au-delà de `Stop`, sans convertir
+un événement informatif en événement bloquant ni produire de réponse native
+structurée. L'effet du code de sortie dépend de l'hôte natif.
+
+Un agent utilisant un format différent fournit une autre implémentation du contrat,
+enregistrée par le consommateur. Le routage ne dépend pas des classes concrètes.
 
 ## HookOptionsPreparer
 

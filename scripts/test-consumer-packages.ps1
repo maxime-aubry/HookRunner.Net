@@ -39,13 +39,18 @@ try {
     Invoke-Checked $dotnet @('build', "$consumer/Consumer.csproj", '-c', 'Release', '--no-restore')
     '<Solution />' | Set-Content -Encoding UTF8 -LiteralPath "$smoke/Consumer.slnx"
     $observation = Join-Path $smoke 'observation.json'
-    if (Test-Path -LiteralPath $observation) { Remove-Item -LiteralPath $observation }
     $inputJson = @{ session_id = 'package-session'; hook_event_name = 'Stop'; cwd = $smoke; observation_path = $observation } | ConvertTo-Json -Compress
-    $inputJson | & $dotnet "$consumer/bin/Release/net11.0/Consumer.dll" execute INSPECT --agent codex
-    if ($LASTEXITCODE -ne 0) { throw 'The NuGet consumer failed.' }
-    $actual = Get-Content -Raw -LiteralPath $observation | ConvertFrom-Json
-    if ($actual.Dependency -cne 'consumer-service' -or $actual.Options.TimeoutSeconds -ne 37 -or $actual.Options.Projects.Count -ne 0) {
-        throw 'The NuGet consumer did not receive its dependency and prepared options.'
+    foreach ($agent in @('codex', 'claude')) {
+        if (Test-Path -LiteralPath $observation) { Remove-Item -LiteralPath $observation }
+        $inputJson | & $dotnet "$consumer/bin/Release/net11.0/Consumer.dll" execute INSPECT --agent $agent
+        if ($LASTEXITCODE -ne 0) { throw "The NuGet consumer failed for $agent." }
+        $actual = Get-Content -Raw -LiteralPath $observation | ConvertFrom-Json
+        if ($actual.Dependency -cne 'consumer-service' -or $actual.Options.TimeoutSeconds -ne 37 -or $actual.Options.Projects.Count -ne 0) {
+            throw 'The NuGet consumer did not receive its dependency and prepared options.'
+        }
+        if ($actual.Invocation.Agent -cne $agent -or $actual.Invocation.EventName -cne 'Stop' -or $actual.Invocation.SessionId -cne 'package-session' -or $actual.Invocation.OriginalJson.TrimEnd() -cne $inputJson) {
+            throw "The NuGet consumer did not receive the native $agent event."
+        }
     }
-    'NuGet consumer and child execution passed.'
+    'NuGet consumer and child execution passed for Codex and Claude.'
 } finally { Pop-Location }

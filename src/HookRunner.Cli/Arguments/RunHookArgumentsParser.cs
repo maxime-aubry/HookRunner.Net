@@ -5,9 +5,9 @@ namespace HookRunner.Cli;
 /// <summary>Analyse des arguments applicatifs de la commande execute.</summary>
 internal static class RunHookArgumentsParser
 {
-    /// <summary>Analyse execute, le nom du hook et les options explicites de l'invocation Codex.</summary>
+    /// <summary>Analyse execute, le nom du hook et les options explicites de l'invocation.</summary>
     /// <param name="args">Arguments applicatifs, sans les options du lanceur dotnet.</param>
-    /// <returns>Les arguments typés ; timeout absent à null et projets absents sous forme de liste vide.</returns>
+    /// <returns>Les arguments typés et l'agent ; timeout absent à null et projets absents sous forme de liste vide.</returns>
     /// <remarks>
     /// Les noms de projets sont séparés sur les virgules et leurs espaces périphériques retirés. Leur résolution
     /// reste à la charge du préparateur.
@@ -15,27 +15,72 @@ internal static class RunHookArgumentsParser
     /// <exception cref="ArgumentException">
     /// La commande, le nom, l'agent, le timeout ou une option est absent, répété ou invalide.
     /// </exception>
-    public static RunHookArgs Parse(string[] args)
+    public static ParsedRunHookArguments Parse(string[] args)
+    {
+        string hookName = ParseHookName(args);
+        Dictionary<string, string> options = ParseOptions(args);
+        string agent = ParseAgent(options);
+        int? timeoutSeconds = ParseTimeout(options);
+        string[] projectNames = ParseProjectNames(options);
+        RunHookArgs hookArgs = new(hookName, timeoutSeconds, projectNames);
+        return new ParsedRunHookArguments(hookArgs, agent);
+    }
+
+    /// <summary>Valide la forme de la commande execute et lit le nom du hook.</summary>
+    /// <param name="args">Commande complète, commençant par execute et le nom du hook.</param>
+    /// <returns>Le nom du hook tel que fourni, sans résolution de stratégie.</returns>
+    /// <exception cref="ArgumentException">La commande ou le nom du hook est absent ou invalide.</exception>
+    private static string ParseHookName(string[] args)
     {
         if (args.Length < 2 || args[0] != "execute"
             || string.IsNullOrWhiteSpace(args[1]) || args[1].StartsWith("--", StringComparison.Ordinal))
         {
-            throw new ArgumentException("Usage: execute <hook-name> --agent codex [--timeout <seconds>].");
+            throw new ArgumentException("Usage: execute <hook-name> --agent <agent-id> [--timeout <seconds>] [--projects <names>].");
         }
 
-        Dictionary<string, string> options = ParseOptions(args);
-        if (!options.TryGetValue("--agent", out string? agent) || agent != "codex")
+        return args[1];
+    }
+
+    /// <summary>Lit l'identifiant explicite ; le registre valide sa prise en charge.</summary>
+    /// <param name="options">Options collectées depuis la commande.</param>
+    /// <returns>L'identifiant d'agent non vide, conservé sans normalisation.</returns>
+    /// <exception cref="ArgumentException">L'agent est absent ou vide.</exception>
+    private static string ParseAgent(Dictionary<string, string> options)
+    {
+        if (!options.TryGetValue("--agent", out string? agent) || string.IsNullOrWhiteSpace(agent))
         {
-            throw new ArgumentException("An explicit --agent codex is required.");
+            throw new ArgumentException("An explicit non-empty --agent is required.");
         }
 
-        int? timeoutSeconds = options.TryGetValue("--timeout", out string? timeoutValue)
-            ? TimeoutSecondsParser.Parse(timeoutValue)
-            : null;
-        string[] projectNames = options.TryGetValue("--projects", out string? projectSelection)
-            ? projectSelection.Split(',', StringSplitOptions.TrimEntries)
-            : [];
-        return new RunHookArgs(args[1], timeoutSeconds, projectNames);
+        return agent;
+    }
+
+    /// <summary>Convertit la surcharge facultative du timeout.</summary>
+    /// <param name="options">Options collectées depuis la commande.</param>
+    /// <returns>Le timeout positif en secondes, ou null en l'absence de surcharge.</returns>
+    /// <exception cref="ArgumentException">Le timeout fourni n'est pas un entier strictement positif.</exception>
+    private static int? ParseTimeout(Dictionary<string, string> options)
+    {
+        if (!options.TryGetValue("--timeout", out string? timeoutValue))
+        {
+            return null;
+        }
+
+        return TimeoutSecondsParser.Parse(timeoutValue);
+    }
+
+    /// <summary>Sépare les noms de projets et retire leurs espaces périphériques.</summary>
+    /// <param name="options">Options collectées depuis la commande.</param>
+    /// <returns>Les noms demandés, y compris les entrées vides ; une liste vide si l'option est absente.</returns>
+    /// <remarks>La validation et la résolution des projets restent à la charge du préparateur.</remarks>
+    private static string[] ParseProjectNames(Dictionary<string, string> options)
+    {
+        if (!options.TryGetValue("--projects", out string? projectSelection))
+        {
+            return [];
+        }
+
+        return projectSelection.Split(',', StringSplitOptions.TrimEntries);
     }
 
     /// <summary>

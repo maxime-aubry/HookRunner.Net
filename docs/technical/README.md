@@ -16,7 +16,7 @@ pages ci-dessous décrivent leur implémentation actuelle. Le
 | Page | Contenu |
 | --- | --- |
 | [Application](application.md) | Contrats, modèles, sélection, contexte et cas d'usage. |
-| [Infrastructure](infrastructure.md) | Événement Codex, préparation des options, commande enfant et protocole JSON. |
+| [Infrastructure](infrastructure.md) | Événements Codex et Claude, préparation des options, commande enfant et protocole JSON. |
 | [Cli](cli.md) | API d'hébergement, composition des services, arguments, configuration et point d'entrée enfant. |
 | [Outils CI](ci.md) | Programme de contrôle, couverture, audit et liens de documentation. |
 | [Tests et fixtures](tests-and-fixtures.md) | Consommateur de test, utilitaires, classes imbriquées et rôle de chaque méthode de test. |
@@ -39,7 +39,7 @@ consommateurs ; l'arborescence physique ne change pas le graphe des dépendances
 | Projet | Dossiers |
 | --- | --- |
 | Application | `Abstractions/` pour les contrats de cas d'usage ; `Hooks/` pour les stratégies et l'invocation ; `Hooks/Options/` pour la préparation ; `Hooks/Execution/` pour le contexte et l'isolation ; `UseCases/RunHook/` pour le cas d'usage et ses messages. |
-| Infrastructure | `Agents/Codex/` pour le protocole natif ; `Configuration/` pour la résolution des options ; `Execution/` pour les processus ; `Execution/Protocol/` pour le transport interne. |
+| Infrastructure | `Agents/` pour les protocoles natifs Codex et Claude ; `Configuration/` pour la résolution des options ; `Execution/` pour les processus ; `Execution/Protocol/` pour le transport interne. |
 | Cli | `Arguments/`, `Configuration/`, `Hosting/` et `Execution/` pour les quatre responsabilités d'intégration. |
 | Tests | Dossiers par responsabilité ou couche ; `Support/` pour les utilitaires communs ; `Integration/` pour l'hôte complet. |
 | Outils CI | `Hosting/` pour le point d'entrée ; `Quality/Audit/` et `Quality/Coverage/` pour les contrôles. |
@@ -64,7 +64,7 @@ Le programme exécutable appartient au projet consommateur.
 | --- | --- | --- |
 | Domain | Aucune | Réserve des règles métier. |
 | Application | Domain | Définit et orchestre une invocation. |
-| Infrastructure | Domain, Application | Adapte Codex et exécute un processus enfant. |
+| Infrastructure | Domain, Application | Adapte Codex et Claude et exécute un processus enfant. |
 | Cli | Application, Infrastructure | Compose les services et choisit le mode d'entrée. |
 
 L'[ADR 0004](../adr/0004-validated-layer-dependencies.md) définit ce graphe.
@@ -76,13 +76,13 @@ références réellement présentes dans les assemblies compilées.
 
 ```mermaid
 sequenceDiagram
-    participant Agent as Codex
+    participant Agent as Codex ou Claude
     participant Host as Consommateur / HookRunnerHost
     participant App as RunHookUseCase / Context
     participant Executor as ProcessHookExecutor
     participant Child as Consommateur enfant
     participant Hook as HookStrategy concrète
-    Agent->>Host: execute nom --agent codex + JSON sur stdin
+    Agent->>Host: execute nom --agent codex|claude + JSON sur stdin
     Host->>Host: Composer les services, lire arguments et événement
     Host->>App: RunHookRequest
     App->>App: Préparer les options et sélectionner le hook
@@ -122,15 +122,14 @@ Le code `0` de l'enfant indique que le fichier de résultat a pu être écrit ;
 le statut du hook se lit dans ce fichier. Il peut donc signaler un échec alors
 que le processus enfant a quitté avec `0`.
 
-Seul l'agent `codex` est accepté. La sélection `--projects Api,Worker` résout
+Les agents explicites `codex` et `claude` sont acceptés. La sélection `--projects Api,Worker` résout
 les noms exacts de fichiers C# dans toutes les solutions du premier dossier retenu,
 avant exécution et accès aux compteurs. `TimeoutSeconds` est préparé puis appliqué par Context comme budget
 unique couvrant l'attente du verrou, le démarrage et l'exécution isolée. La confirmation d'arrêt
 utilise un délai technique distinct de cinq secondes. `StateFilePath` est
 préparé et transmis ; un fichier d'état atomique conserve les compteurs entre lancements.
 Un succès remet le compteur à zéro ; erreurs techniques et timeouts le conservent.
-L'adaptation Claude et les services
-de commandes et de prompts restent à implémenter. La présence d'un modèle
+Les services de commandes et de prompts restent à implémenter. La présence d'un modèle
 ou d'une valeur d'énumération ne signifie pas que le traitement associé existe.
 
 ## Conventions de lecture et de maintenance
